@@ -1,0 +1,17 @@
+[package]
+name = "simcore"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "simcore"
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true
+codegen-units = 1
+
+[profile.dev]
+opt-level = 2
