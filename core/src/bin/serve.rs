@@ -3,8 +3,10 @@
 //! Client to server (24 bytes, little endian):
 //!   u8 cmd, u8 mode, i8 gear, u8 scene, f32 throttle, brake, steer,
 //!   clutch, extra
-//! Server to client: u32 length, u8 type (0 scene json, 1 frame), data
+//! Server to client: u32 length, u8 type (0 scene json, 1 frame, 2 the
+//! ground of the scene that follows, see core/src/ground_wire.rs), data
 use simcore::car::*;
+use simcore::ground_wire::encode;
 use simcore::joint::JKind;
 use simcore::scenes::*;
 use simcore::sim::*;
@@ -24,7 +26,15 @@ struct Input {
   brake: f32,
   steer: f32,
   clutch: f32,
+  /// With command BENCH: the force that pushes every wheel up, N
+  extra: f32,
 }
+
+/// Command that puts the car on a test bench: lifted clear of the ground,
+/// the chassis held still and every wheel pushed up by "extra" newtons, so
+/// that the scene export can pose the suspension. Reset ends it. The game
+/// never sends it
+const BENCH: u8 = 3;
 
 fn f3(v: V3) -> String {
   format!("[{:.5},{:.5},{:.5}]", v.x, v.y, v.z)
@@ -192,12 +202,15 @@ impl Toy {
 
 struct CarGame {
   sim: Sim,
+  /// On the test bench, see BENCH
+  benched: bool,
 }
 
 impl CarGame {
   fn new(seed: u64) -> CarGame {
     CarGame {
       sim: Sim::new(seed, true),
+      benched: false,
     }
   }
 
@@ -205,7 +218,6 @@ impl CarGame {
     let sim = &self.sim;
     let w = &sim.w;
     let car = &sim.car;
-    let t = &sim.track;
     let mut bodies = Vec::new();
     let steel = [0.55, 0.57, 0.6];
     let dark = [0.2, 0.2, 0.22];
@@ -214,17 +226,10 @@ impl CarGame {
       let (vis, col): (Vec<String>, [f64; 3]) = if n == "ground" {
         (vec![], [0.3, 0.4, 0.3])
       } else if n == "chassis" {
-        let mut v: Vec<String> =
-          vec!["{\"t\":\"mesh\",\"name\":\"car_body\"}".into()];
-        // welded brackets such as the shock towers
-        for (_, r, p) in car.arm_pts.iter().filter(|(k, _, _)| *k == i) {
-          v.push(format!(
-            "{{\"t\":\"poly\",\"r\":{:.4},\"pts\":[{}]}}",
-            r,
-            p.iter().map(|q| f3(*q)).collect::<Vec<_>>().join(",")
-          ));
-        }
-        (v, [0.7, 0.05, 0.05])
+        (
+          vec!["{\"t\":\"mesh\",\"name\":\"car_body\"}".into()],
+          [0.7, 0.05, 0.05],
+        )
       } else if n.starts_with("strut_") {
         let mut v: Vec<String> = Vec::new();
         for (_, r, p) in car.arm_pts.iter().filter(|(k, _, _)| *k == i) {
@@ -240,15 +245,16 @@ impl CarGame {
         let mesh = if front { "wheel_front" } else { "wheel_rear" };
         // the brake disc turns with the wheel; its hat sits on the
         // inboard side, which is local -z on the left and +z on the right
-        let rotor = if n.ends_with("FL") || n.ends_with("RL") {
-          "rotor_L"
+        let (rotor, spinner) = if n.ends_with("FL") || n.ends_with("RL") {
+          ("rotor_L", "spinner_L")
         } else {
-          "rotor_R"
+          ("rotor_R", "spinner_R")
         };
         (
           vec![
             format!("{{\"t\":\"mesh\",\"name\":\"{}\"}}", mesh),
             format!("{{\"t\":\"mesh\",\"name\":\"{}\"}}", rotor),
+            format!("{{\"t\":\"mesh\",\"name\":\"{}\"}}", spinner),
           ],
           dark,
         )
@@ -262,26 +268,18 @@ impl CarGame {
           vec![format!("{{\"t\":\"mesh\",\"name\":\"{}\"}}", n)],
           [0.75, 0.75, 0.78],
         )
-      } else if n == "flywheel" {
-        (vec![cyl(0.14, 0.05)], [0.4, 0.4, 0.45])
-      } else if n == "input" {
-        (vec![cyl(0.03, 1.9)], steel)
-      } else if n == "lay" || n == "main" {
-        (vec![cyl(0.03, 0.28)], steel)
-      } else if n.starts_with("gear") {
-        let g: usize = n[4..].parse().unwrap_or(1);
-        let r = 0.03 + 0.0012 * car.spec.tooth.free[g - 1];
-        (vec![cyl(r, 0.018)], [0.8, 0.65, 0.2])
-      } else if n == "carrier" {
-        (vec![cyl(0.11, 0.05)], [0.45, 0.45, 0.5])
-      } else if n.starts_with("side_") {
-        (vec![cyl(0.05, 0.03)], [0.8, 0.65, 0.2])
-      } else if n.starts_with("dpin") {
-        (vec![cyl(0.025, 0.04)], [0.8, 0.65, 0.2])
+      } else if let Some(&(_, r, l)) = car.drawn.iter().find(|d| d.0 == i)
+      {
+        // drawn at the sizes the ground contact points are made from
+        let col = match n {
+          "flywheel" => [0.4, 0.4, 0.45],
+          "carrier" => [0.45, 0.45, 0.5],
+          "input" | "lay" | "main" | "steering_wheel" => steel,
+          _ => [0.8, 0.65, 0.2],
+        };
+        (vec![cyl(r, l)], col)
       } else if n == "rack" {
         (vec![boxv(0.03, 0.5, 0.03)], steel)
-      } else if n == "steering_wheel" {
-        (vec![cyl(0.012, 0.25)], steel)
       } else if n.contains(".ball") {
         (
           vec![format!(
@@ -301,80 +299,37 @@ impl CarGame {
     let mut links = Vec::new();
     for j in w.joints.iter() {
       if let JKind::Rod { la, lb, spring, .. } = &j.kind {
-        let ty = match spring {
-          Some((k, _)) if *k >= 2.0e5 => "rod",
-          Some((k, _)) if *k > 0.0 => "spring",
-          Some(_) => "damper",
-          None => "rod",
-        };
+        let (ty, r) = drawn_link(*spring);
         links.push(format!(
-          "{{\"a\":{},\"la\":{},\"b\":{},\"lb\":{},\"t\":\"{}\"}}",
+          "{{\"a\":{},\"la\":{},\"b\":{},\"lb\":{},\"t\":\"{}\",\"r\":{}}}",
           j.a,
           f3(*la),
           j.b,
           f3(*lb),
-          ty
+          ty,
+          r
         ));
       }
     }
     // rear half-shafts: a plunging shaft from the final drive output to a
     // universal joint at each hub, drawn between the chassis and upright
     {
-      let ch = &w.bodies[car.chassis];
       for (k, sy) in [(RL, 1.0), (RR, -1.0)] {
         let pa_c = v3(-1.30, sy * 0.12, 0.24 - 0.30);
-        let pb_c = v3(-1.30, sy * 0.535, 0.405 - 0.30);
-        let up = &w.bodies[car.upright[k]];
-        let pb_u = up.local_point(ch.world_point(pb_c));
-        for (ty, f) in [("shaft", 1.0), ("pot", 0.42)] {
+        // where the physics holds it, however far the car has settled
+        let pb_u = car.half_shaft_end(w, k);
+        for (ty, f, r) in [("shaft", 1.0, 0.018), ("pot", 0.42, 0.034)] {
           links.push(format!(
-            "{{\"a\":{},\"la\":{},\"b\":{},\"lb\":{},\"t\":\"{}\",\"f\":{}}}",
+            "{{\"a\":{},\"la\":{},\"b\":{},\"lb\":{},\"t\":\"{}\",\"f\":{},\"r\":{}}}",
             car.chassis,
             f3(pa_c),
             car.upright[k],
             f3(pb_u),
             ty,
-            f
+            f,
+            r
           ));
         }
-      }
-    }
-    let step = 4;
-    let pts3 = |v: &Vec<[f64; 2]>, zf: &dyn Fn(usize) -> f64| {
-      v.iter()
-        .enumerate()
-        .step_by(step)
-        .map(|(i, p)| format!("[{:.2},{:.2},{:.2}]", p[0], p[1], zf(i)))
-        .collect::<Vec<_>>()
-        .join(",")
-    };
-    let zc = |i: usize| t.terrain.height(t.c[i][0], t.c[i][1]);
-    let zl = |i: usize| t.terrain.height(t.line[i][0], t.line[i][1]);
-    // coarse ground mesh for the renderer, heights in decimetres
-    let (gx0, gy0, gs) = {
-      let (mut x0, mut y0, mut x1, mut y1) =
-        (1e9f64, 1e9f64, -1e9f64, -1e9f64);
-      for p in &t.c {
-        x0 = x0.min(p[0]);
-        y0 = y0.min(p[1]);
-        x1 = x1.max(p[0]);
-        y1 = y1.max(p[1]);
-      }
-      let _ = (x1, y1);
-      (x0 - 250.0, y0 - 250.0, 20.0)
-    };
-    let (mut xmax, mut ymax) = (-1e9f64, -1e9f64);
-    for p in &t.c {
-      xmax = xmax.max(p[0]);
-      ymax = ymax.max(p[1]);
-    }
-    let gnx = ((xmax + 250.0 - gx0) / gs) as usize + 1;
-    let gny = ((ymax + 250.0 - gy0) / gs) as usize + 1;
-    let mut gh = Vec::with_capacity(gnx * gny);
-    for j in 0..gny {
-      for i in 0..gnx {
-        let h = t.terrain.height(gx0 + i as f64 * gs, gy0 + j as f64 * gs);
-        gh.push(format!("{}", (h * 10.0).round() as i64));
       }
     }
     let balls: Vec<String> = w
@@ -385,18 +340,9 @@ impl CarGame {
       .map(|(i, _)| i.to_string())
       .collect();
     format!(
-      "{{\"kind\":\"car\",\"bodies\":[{}],\"links\":[{}],\"track\":{{\"width\":{},\"centre\":[{}],\"line\":[{}]}},\"terrain\":{{\"x0\":{},\"y0\":{},\"step\":{},\"nx\":{},\"ny\":{},\"h\":[{}]}},\"car\":{{\"chassis\":{},\"steer_body\":{},\"wheels\":[{},{},{},{}],\"hub_parts\":[{}]}}}}",
+      "{{\"kind\":\"car\",\"bodies\":[{}],\"links\":[{}],\"car\":{{\"chassis\":{},\"steer_body\":{},\"wheels\":[{},{},{},{}],\"hub_parts\":[{}]}}}}",
       bodies.join(","),
       links.join(","),
-      t.width,
-      pts3(&t.c, &zc),
-      pts3(&t.line, &zl),
-      gx0,
-      gy0,
-      gs,
-      gnx,
-      gny,
-      gh.join(","),
       car.chassis,
       car.steer_body,
       car.wheel[0],
@@ -407,7 +353,48 @@ impl CarGame {
     )
   }
 
+  /// One frame on the test bench; the first lifts the car and holds the
+  /// chassis
+  fn bench(&mut self, ctl: Controls, push: f64) {
+    let sim = &mut self.sim;
+    if !self.benched {
+      self.benched = true;
+      sim.car.set_lod(&mut sim.w, Lod::Hinge);
+      sim.w.substeps = sim.hinge_substeps;
+      sim.w.contact_hertz = 60.0;
+      sim.w.contact_zeta = 10.0;
+      for b in sim.w.bodies.iter_mut().skip(1) {
+        b.pos.z += 5.0;
+        b.vel = V3::ZERO;
+        b.ang = V3::ZERO;
+      }
+      sim.w.bodies[sim.car.chassis].set_mass(0.0, V3::ZERO);
+    }
+    for _ in 0..2 {
+      for k in 0..4 {
+        sim.w.bodies[sim.car.upright[k]].force += v3(0.0, 0.0, push);
+      }
+      sim.car.apply(&mut sim.w, ctl, sim.dt);
+      let held = &mut sim.w.bodies[sim.car.chassis];
+      held.force = V3::ZERO;
+      held.torque = V3::ZERO;
+      sim.w.step(sim.dt);
+    }
+    sim.state = sim.car.state(&mut sim.w);
+  }
+
   fn step(&mut self, inp: &Input) {
+    if inp.cmd == BENCH || self.benched {
+      let ctl = Controls {
+        throttle: inp.throttle as f64,
+        brake: inp.brake as f64,
+        steer: inp.steer as f64,
+        clutch: inp.clutch as f64,
+        gear: inp.gear as i32,
+      };
+      self.bench(ctl, inp.extra as f64);
+      return;
+    }
     let sim = &mut self.sim;
     sim.mode = match inp.mode {
       0 => Mode::Auto,
@@ -443,6 +430,13 @@ impl Game {
       )))
     } else {
       Game::Toy(Box::new(Toy::new(scene, 11)))
+    }
+  }
+  /// The ground as simulated, for the scenes that have one of their own
+  fn ground_bytes(&self) -> Option<Vec<u8>> {
+    match self {
+      Game::Car(c) => Some(encode(&c.sim.track.terrain)),
+      Game::Toy(_) => None,
     }
   }
   fn bodies(&self) -> &[Body] {
@@ -543,6 +537,7 @@ fn reader(mut s: TcpStream, shared: Arc<Mutex<(Input, u8)>>) {
       brake: f(8),
       steer: f(12),
       clutch: f(16),
+      extra: f(20),
     };
     g.1 = 1;
   }
@@ -577,6 +572,15 @@ fn main() {
     let mut game = Game::make(scene);
     let mut ts = 1.0;
     'session: loop {
+      // the ground first: the front end holds it until the scene arrives
+      // and then builds both in one frame
+      if let Some(ground) = game.ground_bytes() {
+        let mut msg = vec![2u8];
+        msg.extend(ground);
+        if send(&mut s, &msg).is_err() {
+          break;
+        }
+      }
       let mut js = vec![0u8];
       js.extend_from_slice(game.scene_json().as_bytes());
       if send(&mut s, &js).is_err() {

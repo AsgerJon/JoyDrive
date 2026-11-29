@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import math
 import sys
-from typing import Sequence
+from typing import Callable, Optional, Sequence
 
 import bpy  # must come before bmesh and mathutils
 import bmesh
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 OUT = sys.argv[-1] if sys.argv[-1].endswith(".glb") else "/tmp/car.glb"
 
@@ -36,9 +37,17 @@ STATIONS: Sequence[tuple[float, float, float, float, float]] = (
 RING = 40
 
 
+_MATS: dict = {}
+
+
 def mat(name: str, rgb: tuple[float, float, float], metal: float = 0.0,
         rough: float = 0.5) -> bpy.types.Material:
+  """One shared material for each distinct name and look"""
+  key = (name, tuple(rgb), metal, rough)
+  if key in _MATS:
+    return _MATS[key]
   m = bpy.data.materials.new(name)
+  _MATS[key] = m
   m.use_nodes = True
   b = m.node_tree.nodes["Principled BSDF"]
   b.inputs["Base Color"].default_value = (*rgb, 1.0)
@@ -56,11 +65,12 @@ def finish(obj: bpy.types.Object, m: bpy.types.Material,
   return obj
 
 
-def loft(name: str) -> bpy.types.Object:
+def loft(name: str, shrink: float = 0.0) -> bpy.types.Object:
   me = bpy.data.meshes.new(name)
   bm = bmesh.new()
   rings = []
   for x, hw, zb, zt, n in STATIONS:
+    hw, zb, zt = hw - shrink, zb + shrink, zt - shrink
     zc, hh = 0.5 * (zb + zt), 0.5 * (zt - zb)
     ring = []
     for i in range(RING):
@@ -145,17 +155,23 @@ def skin_z(x: float, y: float) -> float:
 
 
 def ribbon(name: str, x0: float, x1: float, y0: float, y1: float,
-           m: bpy.types.Material, steps: int = 40) -> bpy.types.Object:
-  """Paint stripe following the upper skin between y0 and y1"""
+           m: bpy.types.Material, steps: int = 40,
+           height: Optional[Callable[[float, float], float]] = None,
+           across: int = 2, breaks: Sequence[float] = ()
+           ) -> bpy.types.Object:
+  """Paint stripe following a surface, by default the upper skin"""
+  height = height or skin_z
   me = bpy.data.meshes.new(name)
   bm = bmesh.new()
   cols = []
-  for i in range(steps + 1):
-    x = x0 + (x1 - x0) * i / steps
-    cols.append([bm.verts.new((x, y, skin_z(x, y) + 0.0012))
-                 for y in (y0, 0.5 * (y0 + y1), y1)])
+  # extra columns at the creases of the surface underneath
+  xs = {x0 + (x1 - x0) * i / steps for i in range(steps + 1)}
+  xs.update(x for x in breaks if min(x0, x1) < x < max(x0, x1))
+  for x in sorted(xs, reverse=x1 < x0):
+    ys = [y0 + (y1 - y0) * j / across for j in range(across + 1)]
+    cols.append([bm.verts.new((x, y, height(x, y) + 0.0012)) for y in ys])
   for c0, c1 in zip(cols[:-1], cols[1:]):
-    for k in range(2):
+    for k in range(across):
       bm.faces.new((c0[k], c0[k + 1], c1[k + 1], c1[k]))
   bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
   bm.to_mesh(me)
@@ -231,18 +247,39 @@ def assemble(local: list[bpy.types.Object], name: str, loc, rot
 
 
 STEER_POS = (0.30, 0.0, 0.41)
-STEER_TILT = math.radians(-65)
+# the wheel stands nearly upright, as in the cars of the time, which lets
+# the driver steer with the elbows in
+STEER_TILT = math.radians(-75)
 # raised scuttle in front of the cockpit: the column enters its rear face
 HUMP_C = (0.50, 0.0, 0.28)
 HUMP_S = (0.17, 0.21, 0.13)
-DRIVER_DZ = -0.11   # the driver sits low in the car, below the cowl rim
+# how far the seated driver's pivots are below where he was first drawn:
+# he sits low in the car, below the cowl rim
+DRIVER_DZ = -0.16
 HEAD_PIVOT = (-0.265, 0.0, 0.575 + DRIVER_DZ)
 HIP_PIVOT = (-0.33, 0.0, 0.30 + DRIVER_DZ)
-LEVER_BASE = (0.25, -0.20, 0.11)
+# the gear lever: its pivot on the floor of the lever bay, and the height of
+# the middle of the knob above it. godot reads LEVER_BASE from the model
+LEVER_BASE = (0.35, -0.16, 0.075)
+LEVER_LEN = 0.10
+
+
+# the left leg as it is drawn, in the car's frame: hip, knee, mid shin and
+# ankle, and the radius from each joint to the next. The footwell is cut to
+# these, so that is where the legs are set
+LEG = ((-0.38, 0.060, 0.140), (0.05, 0.075, 0.170), (0.30, 0.075, 0.060),
+       (0.50, 0.075, -0.020))
+LEG_R = (0.050, 0.045, 0.042)
+KNEE_R = 0.052
+# how near the middle of a face of a thrice divided icosphere comes to its
+# centre, as a part of its radius
+ICO_INNER = 0.99
+# room round the legs
+LEG_CLEARANCE = 0.010
 
 
 def black_mat() -> bpy.types.Material:
-  return mat("grommet_rubber", (0.02, 0.02, 0.022), 0.0, 0.9)
+  return mat("grommet", (0.02, 0.02, 0.022), 0.0, 0.9)
 
 
 def add_steering(parts: list[bpy.types.Object]) -> bpy.types.Object:
@@ -251,7 +288,7 @@ def add_steering(parts: list[bpy.types.Object]) -> bpy.types.Object:
   the fixed column joining the body. The wheel's local Z is the column axis
   """
   wood = mat("wood", (0.30, 0.16, 0.07), 0.0, 0.35)
-  alu = mat("wheel_alu", (0.75, 0.76, 0.78), 0.9, 0.3)
+  alu = mat("aluminium", (0.75, 0.76, 0.78), 0.9, 0.3)
   r = 0.185
   loc: list[bpy.types.Object] = []
   loc.append(finish(prim("torus", (0, 0, 0), major_radius=r,
@@ -288,11 +325,12 @@ def add_steering(parts: list[bpy.types.Object]) -> bpy.types.Object:
 def add_driver() -> None:
   """
   Seated driver in white overalls, open face helmet and goggles, built as
-  two meshes the game moves: the torso about the hip and the head about
-  the neck
+  three meshes: the torso, which the game leans about the hip, the head,
+  which it turns about the neck, and the legs, which stay where they are
   """
   head: list[bpy.types.Object] = []
   parts: list[bpy.types.Object] = []
+  legs: list[bpy.types.Object] = []
   white = mat("overalls", (0.9, 0.9, 0.88), 0.0, 0.7)
   skin = mat("skin", (0.78, 0.55, 0.42), 0.0, 0.6)
   helmet = mat("helmet", (0.88, 0.85, 0.75), 0.0, 0.35)
@@ -300,11 +338,11 @@ def add_driver() -> None:
   glove = mat("glove", (0.2, 0.11, 0.05), 0.0, 0.6)
   black = mat("goggle_black", (0.02, 0.02, 0.02), 0.0, 0.7)
   lens = mat("lens", (0.75, 0.8, 0.5), 0.2, 0.1)
-  alu = mat("buckle", (0.75, 0.76, 0.78), 0.9, 0.3)
+  alu = mat("aluminium", (0.75, 0.76, 0.78), 0.9, 0.3)
   lean = math.radians(-20)
   # chest and a narrower belly, leaning back in the seat
-  parts.append(finish(prim("sphere", (-0.335, 0.0, 0.43), (0.15, 0.20, 0.15),
-                           rot=(0, lean, 0)), white))
+  parts.append(finish(prim("sphere", (-0.335, 0.0, 0.43),
+                           (0.15, 0.175, 0.15), rot=(0, lean, 0)), white))
   parts.append(finish(prim("sphere", (-0.30, 0.0, 0.31), (0.14, 0.16, 0.12),
                            rot=(0, lean, 0)), white))
   # collar of the overalls
@@ -319,16 +357,14 @@ def add_driver() -> None:
   for sy in (1, -1):
     parts.append(finish(prim("sphere", (-0.30, sy * 0.185, 0.50),
                              (0.07, 0.07, 0.07)), white))
-    # thighs under the cowl
-    parts.append(strut((-0.38, sy * 0.06, 0.30), (0.05, sy * 0.075, 0.33),
-                       0.05, white))
-    parts.append(finish(prim("sphere", (0.05, sy * 0.075, 0.33),
-                             (0.052, 0.052, 0.052)), white))
-    # shins drop steeply so that they stay well below the scuttle roof
-    parts.append(strut((0.05, sy * 0.075, 0.33), (0.30, sy * 0.075, 0.20),
-                       0.045, white))
-    parts.append(strut((0.30, sy * 0.075, 0.20), (0.50, sy * 0.075, 0.10),
-                       0.042, white))
+    # thighs under the cowl; shins drop so that they stay well below the
+    # scuttle roof. The legs are not part of the torso: the hips, which
+    # the torso leans about, stay in the seat
+    hip, knee, shin, ankle = ((x, sy * y, z) for x, y, z in LEG)
+    legs.append(strut(hip, knee, LEG_R[0], white))
+    legs.append(finish(prim("sphere", knee, (KNEE_R,) * 3), white))
+    legs.append(strut(knee, shin, LEG_R[1], white))
+    legs.append(strut(shin, ankle, LEG_R[2], white))
     # shoulder pad of the overalls and a seam down the sleeve
     parts.append(finish(prim("sphere", (-0.30, sy * 0.19, 0.525),
                              (0.062, 0.05, 0.035), rot=(sy * 0.4, 0, 0)),
@@ -347,7 +383,9 @@ def add_driver() -> None:
   o = prim("torus", (-0.245, 0.0, 0.655), rot=(math.pi / 2, 0, 0),
            major_radius=0.1, minor_radius=0.005)
   o.scale = (1.05, 0.85, 1.0)
-  head.append(finish(o, band))
+  finish(o, band)
+  cut(o, prim("cube", (-0.245, 0.0, 0.635 - 0.2), (0.3, 0.3, 0.2)))
+  head.append(o)
   # goggles: strap and two lenses
   o = prim("torus", (-0.235, 0.0, 0.645), major_radius=0.088,
            minor_radius=0.005)
@@ -386,6 +424,7 @@ def add_driver() -> None:
   piv = Vector(HEAD_PIVOT)
   hd.data.transform(Matrix.Translation(-(piv - dz)))
   hd.location = piv
+  join(legs, "driver_legs")
   tr = join(parts, "driver_torso")
   hip = Vector(HIP_PIVOT)
   tr.data.transform(Matrix.Translation(-(hip - dz)))
@@ -396,13 +435,10 @@ def build_lever() -> bpy.types.Object:
   """Gear lever with a bakelite knob, about its base pivot, rising along Z"""
   steel = wb_mat("steel")
   knob = mat("knob", (0.03, 0.03, 0.035), 0.1, 0.35)
-  parts = [strut((0, 0, 0.0), (0, 0, 0.095), 0.0065, steel),
-           finish(prim("sphere", (0, 0, 0.12), (0.022, 0.022, 0.026)), knob),
-           finish(prim("sphere", (0, 0, 0.0), (0.016, 0.016, 0.016)), steel),
-           # leather gaiter closing the gate opening around the lever
-           finish(prim("cone", (0, 0, 0.035), radius1=0.036, radius2=0.011,
-                       depth=0.07), mat("gaiter", (0.16, 0.09, 0.05), 0.0,
-                                        0.75))]
+  parts = [strut((0, 0, 0.0), (0, 0, LEVER_LEN - 0.025), 0.0065, steel),
+           finish(prim("sphere", (0, 0, LEVER_LEN), (0.022, 0.022, 0.026)),
+                  knob),
+           finish(prim("sphere", (0, 0, 0.0), (0.016, 0.016, 0.016)), steel)]
   g = join(parts, "gear_lever")
   g.location = LEVER_BASE
   return g
@@ -424,9 +460,13 @@ def build_glove(side: float) -> bpy.types.Object:
                              (0.0095, 0.016, 0.0125)), glove))
     parts.append(finish(prim("sphere", (x, 0.0, -0.030),
                              (0.0085, 0.012, 0.009)), glove))
-  parts.append(strut((side * 0.036, -0.004, 0.010),
-                     (side * 0.052, -0.010, 0.032), 0.0105, glove))
-  parts.append(finish(prim("sphere", (side * 0.054, -0.011, 0.035),
+  # the thumb, on the side of the fist that is uppermost on the wheel at
+  # 9 and at 3 o'clock and on the lever: the game's grip axis runs down the
+  # rim on the left, up it on the right
+  up = -side
+  parts.append(strut((up * 0.036, -0.004, 0.010),
+                     (up * 0.052, -0.010, 0.032), 0.0105, glove))
+  parts.append(finish(prim("sphere", (up * 0.054, -0.011, 0.035),
                            (0.0115, 0.0105, 0.0105)), glove))
   parts.append(strut((0, 0, 0.016), (0, 0, 0.095), 0.034, cuff))
   # stitched leather rim where the cuff opens over the sleeve
@@ -460,46 +500,599 @@ def shaft_apertures(shell: bpy.types.Object) -> list[bpy.types.Object]:
   return out
 
 
+# the ellipsoids cut from the shell to open the cockpit: centre, semi axes
+PIT_CUT = ((-0.02, 0.0, 0.31), (0.44, 0.20, 0.20))
+# deepened 50 mm with the driver, its top where it was; and 15 mm longer,
+# since the lower back, leaning, meets the deck further back
+SEAT_CUT = ((-0.30, 0.0, 0.215), (0.235, 0.22, 0.245))
+# thickness of the leather lining left over the wall of the seat pocket
+LINING = 0.006
+COAMING_R = 0.0125
+# centre of the tube: this far from the cut edge over the skin, and this far
+# out of it. The edge then lies well within the tube all the way round
+COAMING_OUT = 0.004
+COAMING_UP = -0.002
+# spacing of the points the tube is drawn through
+COAMING_STEP = 0.007
+
+
+# least gap the openings and the rooms under the deck leave round the arms,
+# gloves, moving shoulders and the lever, in every pose the game gives them
+ARM_CLEARANCE = 0.015
+# The cut-away in each side of the cockpit, for the driver's arms where they
+# cross the skin: a notch cut straight down, seen from above running from
+# NOTCH_IN out to a smooth edge, given for the left side as (x, y) and
+# mirrored for the right. The edge keeps NOTCH_INSET inside the outer half
+# width of the shell all the way, so that the line of the car's side is
+# whole. It follows what godot/test_arms.gd's poses need near the skin
+NOTCH = ((-0.470, 0.100), (-0.435, 0.205), (-0.395, 0.256),
+         (-0.340, 0.2760), (-0.290, 0.2852), (-0.180, 0.2845),
+         (-0.100, 0.2860), (-0.040, 0.2893), (0.020, 0.2862),
+         (0.060, 0.2845), (0.095, 0.2764), (0.170, 0.2535), (0.250, 0.2270),
+         (0.310, 0.2040), (0.338, 0.1620), (0.362, 0.0900))
+NOTCH_INSET = 0.060
+# the notch's inner side, within the pit, and its floor, under every part of
+# the skin it opens
+NOTCH_IN = 0.080
+NOTCH_FLOOR = 0.200
+# Under the deck, the room for each elbow and forearm, the left one and
+# the right: convex solids like LEVER_BAY below, cut only inside the shell
+# drawn BAY_WALL smaller
+ELBOW_ROOM = (
+  -0.0915, +0.0403, +0.1813, +0.0459, +0.3212, +0.4090, +0.1905, +0.4146,
+  +0.4869, -0.1970, -0.1141, +0.0720, -0.0727, +0.2679, +0.1296, +0.2870,
+  +0.3761, -0.0311, +0.1141, +0.2177, +0.0431, +0.2760, +0.3482, +0.1112,
+  +0.3169, +0.4099, +0.3190, +0.4265, +0.1163, +0.4080, +0.3716, +0.2608,
+  +0.4197, +0.0163, +0.3548, +0.4428, +0.0402, +0.2979, +0.1345, +0.2160,
+  +0.3394, -0.1776, +0.1977, +0.1775, -0.0201, +0.1603, -0.1150, +0.0063,
+  +0.0445, -0.1324,
+)
+RIGHT_ROOM = (
+  +0.3030, +0.4229, +0.4930, +0.1932, +0.3397, +0.4201, +0.0347, +0.0846,
+  +0.1938, +0.1878, +0.2969, +0.3762, +0.0170, +0.2626, -0.1290, -0.1164,
+  +0.0452, +0.1665, +0.2964, +0.3878, +0.0595, +0.1710, +0.3027, -0.0449,
+  +0.0380, +0.1336, +0.2980, +0.2601, +0.3696, +0.1396, +0.4552, +0.3693,
+  -0.0079, +0.4544, +0.1662, +0.2685, +0.3268, -0.0530, +0.4118, +0.1987,
+  +0.0072, +0.2984, -0.0041, +0.2424, +0.1767, -0.1331, +0.2612, +0.0216,
+  +0.0545, +0.0708,
+)
+# Under the deck, on the right ahead of that, the room for the hand on the lever and the
+# lever itself, with the same clearance: the convex solid bounded by one
+# plane per direction of cut_directions(), at the distance listed, with a
+# flat floor under the lever. It is cut only where it lies inside the shell
+# drawn BAY_WALL smaller, so it can never break the outer skin
+BAY_WALL = 0.008
+LEVER_BAY = (
+  -0.0055, +0.0895, +0.2182, -0.1532, -0.1290, +0.0896, -0.2134, -0.1840,
+  -0.0429, +0.0936, +0.2565, +0.3609, -0.0750, +0.2705, -0.1327, -0.0993,
+  +0.0842, +0.2897, +0.4439, +0.4837, +0.2280, +0.4454, +0.4581, +0.1050,
+  +0.2231, +0.2971, +0.3602, +0.0991, +0.3651, +0.2629, +0.0943, +0.5032,
+  -0.0556, +0.2478, +0.4107, -0.1298, +0.3844, +0.0293, +0.0063, +0.4446,
+  -0.2052, +0.1754, +0.1751, -0.1615, +0.3025, -0.1474, -0.0095, +0.1686,
+  -0.1721, +0.0088,
+)
+
+
+def cut_directions() -> list:
+  """The 26 directions of a cube, then 24 spread between them"""
+  out = [Vector((x, y, z)) for x in (-1, 0, 1) for y in (-1, 0, 1)
+         for z in (-1, 0, 1) if x or y or z]
+  golden = math.pi * (3.0 - math.sqrt(5.0))
+  for i in range(24):
+    z = 1.0 - 2.0 * (i + 0.5) / 24
+    q = math.sqrt(1.0 - z * z)
+    out.append(Vector((q * math.cos(i * golden), q * math.sin(i * golden),
+                       z)))
+  return [d.normalized() for d in out]
+
+
+def slab_solid(far: Sequence[float], name: str) -> bpy.types.Object:
+  """The solid inside every plane of cut_directions() at distance far"""
+  planes = list(zip(cut_directions(), far))
+  corners = []
+  count = len(planes)
+  for i in range(count):
+    for j in range(i + 1, count):
+      for k in range(j + 1, count):
+        m = Matrix((planes[i][0], planes[j][0], planes[k][0]))
+        if abs(m.determinant()) < 1.0e-6:
+          continue
+        p = m.inverted() @ Vector((planes[i][1], planes[j][1],
+                                   planes[k][1]))
+        if all(d.dot(p) <= h + 1.0e-6 for d, h in planes) \
+            and all((p - q).length > 1.0e-5 for q in corners):
+          corners.append(p)
+  bm = bmesh.new()
+  for p in corners:
+    bm.verts.new(p)
+  made = bmesh.ops.convex_hull(bm, input=bm.verts)
+  loose = [e for e in made["geom_interior"] + made["geom_unused"]
+           if isinstance(e, bmesh.types.BMVert)]
+  bmesh.ops.delete(bm, geom=list(set(loose)), context="VERTS")
+  bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+  me = bpy.data.meshes.new(name)
+  bm.to_mesh(me)
+  bm.free()
+  o = bpy.data.objects.new(name, me)
+  bpy.context.collection.objects.link(o)
+  return o
+
+
+def drop_crumbs(obj: bpy.types.Object, most: float = 0.01) -> None:
+  """
+  Delete the loose slivers that cuts leave floating: pieces apart from the
+  main one and no more than most across. A larger loose piece is a fault
+  """
+  bm = bmesh.new()
+  bm.from_mesh(obj.data)
+  bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2.0e-5)
+  seen: set = set()
+  pieces = []
+  for first in bm.faces:
+    if first in seen:
+      continue
+    seen.add(first)
+    piece, todo = [], [first]
+    while todo:
+      face = todo.pop()
+      piece.append(face)
+      for edge in face.edges:
+        for other in edge.link_faces:
+          if other not in seen:
+            seen.add(other)
+            todo.append(other)
+    pieces.append(piece)
+  pieces.sort(key=len, reverse=True)
+  crumbs = []
+  for piece in pieces[1:]:
+    pts = [v.co for f in piece for v in f.verts]
+    across = max((a - b).length for a in pts for b in pts)
+    if across > most:
+      raise ValueError(f"{obj.name} has a loose piece {1000 * across:.0f} "
+                       "mm across")
+    crumbs += piece
+  if crumbs:
+    bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+  bm.to_mesh(obj.data)
+  bm.free()
+
+
+def keep_only(obj: bpy.types.Object, keeper: bpy.types.Object) -> None:
+  """Keep what of obj lies inside keeper, and delete the keeper"""
+  md = obj.modifiers.new("keep", "BOOLEAN")
+  md.operation = "INTERSECT"
+  md.object = keeper
+  md.solver = "EXACT"
+  bpy.context.view_layer.objects.active = obj
+  bpy.ops.object.modifier_apply(modifier="keep")
+  bpy.data.objects.remove(keeper, do_unlink=True)
+
+
+def notch_edge(x: float) -> float:
+  """
+  How far from the centre line the notch's edge is at x, 0 outside it: a
+  smooth curve through NOTCH that does not overshoot its points
+  """
+  xs = [p[0] for p in NOTCH]
+  ys = [p[1] for p in NOTCH]
+  if not xs[0] <= x <= xs[-1]:
+    return 0.0
+  h = [b - a for a, b in zip(xs, xs[1:])]
+  d = [(b - a) / w for a, b, w in zip(ys, ys[1:], h)]
+  slope = [d[0]] + [0.0] * (len(xs) - 2) + [d[-1]]
+  for k in range(1, len(xs) - 1):
+    if d[k - 1] * d[k] > 0.0:
+      first, second = 2 * h[k] + h[k - 1], h[k] + 2 * h[k - 1]
+      slope[k] = (first + second) / (first / d[k - 1] + second / d[k])
+  i = 0
+  while i < len(h) - 1 and x > xs[i + 1]:
+    i += 1
+  t = (x - xs[i]) / h[i]
+  t2, t3 = t * t, t * t * t
+  return ((2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h[i] * slope[i]
+          + (3 * t2 - 2 * t3) * ys[i + 1] + (t3 - t2) * h[i] * slope[i + 1])
+
+
+def in_notch(p: Vector, sy: float) -> bool:
+  """Is p within the notch of side sy, +1 left"""
+  return (p.z >= NOTCH_FLOOR
+          and NOTCH_IN <= sy * p.y <= notch_edge(p.x))
+
+
+def notch_cutter(sy: float, step: float = 0.005) -> bpy.types.Object:
+  """The notch of side sy as a solid"""
+  first, last = NOTCH[0][0], NOTCH[-1][0]
+  count = int(math.ceil((last - first) / step))
+  bm = bmesh.new()
+  rings = []
+  for k in range(count + 1):
+    x = first + (last - first) * k / count
+    out = notch_edge(min(x, last))
+    if out > station_at(x)[0] - NOTCH_INSET:
+      raise ValueError(
+        f"the notch comes {1000 * (station_at(x)[0] - out):.1f} mm from the "
+        f"shell's side at x {x:+.3f}, nearer than {1000 * NOTCH_INSET:.0f}")
+    out = max(out, NOTCH_IN + 0.001)
+    rings.append([bm.verts.new((x, sy * y, z)) for y, z in (
+      (NOTCH_IN, NOTCH_FLOOR), (out, NOTCH_FLOOR), (out, 0.5),
+      (NOTCH_IN, 0.5))])
+  for a, b in zip(rings, rings[1:]):
+    for i in range(4):
+      bm.faces.new((a[i], a[i - 3], b[i - 3], b[i]))
+  bm.faces.new(rings[0][::-1])
+  bm.faces.new(rings[-1])
+  bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+  me = bpy.data.meshes.new("elbow_notch")
+  bm.to_mesh(me)
+  bm.free()
+  o = bpy.data.objects.new("elbow_notch", me)
+  bpy.context.collection.objects.link(o)
+  return o
+
+
+def elbow_room_cutter(far: Sequence[float]) -> bpy.types.Object:
+  """The room for an elbow, held within the inner shell"""
+  room = slab_solid(far, "elbow_room")
+  keep_only(room, loft("inner_shell", BAY_WALL))
+  return room
+
+
+def lever_bay_cutter() -> bpy.types.Object:
+  """The lever bay, held within the shell drawn BAY_WALL smaller"""
+  bay = slab_solid(LEVER_BAY, "lever_bay")
+  keep_only(bay, loft("inner_shell", BAY_WALL))
+  return bay
+
+
+def footwell_cutter() -> bpy.types.Object:
+  """
+  The room for the legs: one solid round both of them, LEG_CLEARANCE out
+  from what is drawn, held within the shell drawn BAY_WALL smaller
+  """
+  radii = (LEG_R[0], KNEE_R, LEG_R[1], LEG_R[2])
+  bm = bmesh.new()
+  for (x, y, z), r in zip(LEG, radii):
+    for sy in (1.0, -1.0):
+      # the corners of a faceted ball lie on it and its faces inside it
+      made = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+      wide = (r + LEG_CLEARANCE) / ICO_INNER
+      for v in made["verts"]:
+        v.co = Vector((x, sy * y, z)) + v.co * wide
+  made = bmesh.ops.convex_hull(bm, input=bm.verts)
+  loose = [e for e in made["geom_interior"] + made["geom_unused"]
+           if isinstance(e, bmesh.types.BMVert)]
+  bmesh.ops.delete(bm, geom=list(set(loose)), context="VERTS")
+  bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+  me = bpy.data.meshes.new("footwell")
+  bm.to_mesh(me)
+  bm.free()
+  o = bpy.data.objects.new("footwell", me)
+  bpy.context.collection.objects.link(o)
+  keep_only(o, loft("inner_shell", BAY_WALL))
+  return o
+
+
+def opening_by_design(p: Vector) -> bool:
+  """Is p, on the skin, within the pit, the seat pocket or a notch"""
+  for c, s in (PIT_CUT, SEAT_CUT):
+    if sum(((p[k] - c[k]) / s[k]) ** 2 for k in range(3)) <= 1.0:
+      return True
+  return in_notch(p, 1.0) or in_notch(p, -1.0)
+
+
+# a face of the cut shell is skin if it lies this close to the shell as it
+# was before cutting, and faces the same way
+SKIN_NEAR = 0.0015
+SKIN_FACING = 0.95
+
+
+def uncut_skin() -> BVHTree:
+  """The shell as lofted, before any cut"""
+  ref = loft("uncut_reference")
+  tree = BVHTree.FromPolygons([v.co.copy() for v in ref.data.vertices],
+                              [list(f.vertices) for f in ref.data.polygons])
+  bpy.data.objects.remove(ref, do_unlink=True)
+  return tree
+
+
+def cockpit_lip(shell: bpy.types.Object, skin: BVHTree) -> list:
+  """
+  The edge of the cockpit opening, taken from the cut shell itself: where
+  skin meets a face that a cut has left. Returned as one closed run of
+  points
+  """
+  bm = bmesh.new()
+  bm.from_mesh(shell.data)
+  bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1.0e-5)
+  bm.normal_update()
+
+  def is_skin(face: object) -> bool:
+    near, normal, _, far = skin.find_nearest(face.calc_center_median())
+    return far < SKIN_NEAR and face.normal.dot(normal) > SKIN_FACING
+
+  kind = {f: is_skin(f) for f in bm.faces}
+  links: dict = {}
+  bm.verts.index_update()
+  for e in bm.edges:
+    if len(e.link_faces) != 2:
+      continue
+    mid = (e.verts[0].co + e.verts[1].co) * 0.5
+    if kind[e.link_faces[0]] == kind[e.link_faces[1]] \
+        or not (-0.75 < mid.x < 0.55 and mid.z > 0.04) \
+        or skin.find_nearest(mid)[3] > SKIN_NEAR:
+      continue
+    a, b = e.verts[0].index, e.verts[1].index
+    links.setdefault(a, []).append(b)
+    links.setdefault(b, []).append(a)
+  bm.verts.ensure_lookup_table()
+  loops = []
+  seen: set = set()
+  for first in links:
+    if first in seen:
+      continue
+    run, here, last = [], first, None
+    while here not in seen:
+      seen.add(here)
+      run.append(bm.verts[here].co.copy())
+      onward = [k for k in links[here] if k != last and k not in seen]
+      if not onward:
+        break
+      here, last = onward[0], here
+    loops.append(run)
+  bm.free()
+
+  def length(run: list) -> float:
+    return sum((run[i] - run[i - 1]).length for i in range(len(run)))
+
+  loops.sort(key=length, reverse=True)
+  stray = sum(length(r) for r in loops[1:])
+  if not loops or stray > 0.02 * length(loops[0]):
+    raise ValueError(
+      f"the cockpit edge is not one run: pieces of "
+      f"{[round(length(r), 3) for r in loops[:6]]} m")
+  return loops[0]
+
+
+def evenly(run: list, step: float) -> list:
+  """The closed run again as points about step apart"""
+  lengths = [(run[(i + 1) % len(run)] - run[i]).length
+             for i in range(len(run))]
+  total = sum(lengths)
+  count = max(int(round(total / step)), 3)
+  out, i, passed = [], 0, 0.0
+  for k in range(count):
+    want = total * k / count
+    while passed + lengths[i] < want:
+      passed += lengths[i]
+      i += 1
+    a, b = run[i], run[(i + 1) % len(run)]
+    out.append(a.lerp(b, (want - passed) / max(lengths[i], 1.0e-9)))
+  return out
+
+
+def smoothed(run: list, rounds: int) -> list:
+  """The closed run with its corners rounded"""
+  for _ in range(rounds):
+    run = [run[i - 1] * 0.25 + run[i] * 0.5 + run[(i + 1) % len(run)] * 0.25
+           for i in range(len(run))]
+  return run
+
+
+def coaming_path(lip: list, skin: BVHTree) -> list:
+  """The middle of the padded rim: just outside the cut edge, on the skin"""
+  edge = smoothed(evenly(lip, COAMING_STEP), 1)
+  across = []
+  votes = 0
+  for i, p in enumerate(edge):
+    normal = skin.find_nearest(p)[1]
+    along = edge[(i + 1) % len(edge)] - edge[i - 1]
+    side = normal.cross(along).normalized()
+    across.append((side, normal))
+    probe = skin.find_nearest(p + side * 0.008)[0]
+    votes += -1 if opening_by_design(probe) else 1
+  turn = 1.0 if votes > 0 else -1.0
+  path = []
+  for p, (side, _) in zip(edge, across):
+    at, normal = skin.find_nearest(p + side * (turn * COAMING_OUT))[:2]
+    path.append(at + normal * COAMING_UP)
+  # the edge must lie within the tube all the way round
+  for q in lip:
+    gap = min(_to_segment(q, path[i - 1], path[i]) for i in range(len(path)))
+    if gap > COAMING_R:
+      raise ValueError(f"the padded rim leaves the cut edge by "
+                       f"{1000 * gap:.1f} mm at {tuple(q)}")
+  return [tuple(q) for q in path]
+
+
+def _to_segment(p: Vector, a: Vector, b: Vector) -> float:
+  ab = b - a
+  s = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1.0e-12)))
+  return (p - (a + ab * s)).length
+
+
+def sweep(name: str, path: list, r: float,
+          sides: int = 10) -> bpy.types.Object:
+  """Round tube following a closed path"""
+  me = bpy.data.meshes.new(name)
+  bm = bmesh.new()
+  pts = [Vector(p) for p in path]
+  rings = []
+  turns = [2.0 * math.pi * k / sides for k in range(sides)]
+  for i, p in enumerate(pts):
+    d = (pts[(i + 1) % len(pts)] - pts[i - 1]).normalized()
+    u = d.cross(Vector((0, 0, 1))).normalized()
+    v = d.cross(u)
+    rings.append([bm.verts.new(
+      p + u * (r * math.cos(a)) + v * (r * math.sin(a))) for a in turns])
+  for i, r0 in enumerate(rings):
+    r1 = rings[(i + 1) % len(rings)]
+    for k in range(sides):
+      j = (k + 1) % sides
+      bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+  bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+  bm.to_mesh(me)
+  bm.free()
+  o = bpy.data.objects.new(name, me)
+  bpy.context.collection.objects.link(o)
+  return o
+
+
+# tail fairing behind the driver's head: front, end, height at the front
+FAIR_X0, FAIR_X1 = -0.60, -1.80
+FAIR_H, FAIR_W, FAIR_SINK = 0.085, 0.115, 0.012
+# length of the rounded nose, where the cross sections are packed closer
+FAIR_NOSE = 0.05
+
+
+def fairing_xs(nose: int = 12, rest: int = 46) -> list:
+  """Positions of the cross sections of the tail fairing, front first"""
+  back = FAIR_X0 - FAIR_NOSE
+  front = [FAIR_X0 - FAIR_NOSE * (i / nose) ** 2 for i in range(nose)]
+  step = (FAIR_X1 - back) / rest
+  return front + [back + step * i for i in range(rest + 1)]
+
+
+def fairing_section(x: float) -> tuple[float, float]:
+  """Height above the deck and half width of the tail fairing at x"""
+  u = min(max((FAIR_X0 - x) / (FAIR_X0 - FAIR_X1), 0.0), 1.0)
+  nose = math.sqrt(min(max((FAIR_X0 - x) / FAIR_NOSE, 0.0), 1.0))
+  h = FAIR_H * (1.0 - u) ** 0.8 * nose
+  w = max(FAIR_W * math.sqrt(1.0 - u * u) * (0.35 + 0.65 * nose), 0.004)
+  return h, w
+
+
+def section_z(x: float, y: float) -> float:
+  """Height of the fairing cross section at x, sunk into the deck"""
+  h, w = fairing_section(x)
+  arch = math.sqrt(max(1.0 - (y / w) ** 2, 0.0))
+  return skin_z(x, y) - FAIR_SINK + (h + FAIR_SINK) * arch
+
+
+def tail_surface(x: float, y: float) -> float:
+  """Height of the deck or of the fairing on it, whichever is outermost"""
+  xs = fairing_xs()
+  for a, b in zip(xs[:-1], xs[1:]):
+    if b <= x <= a:
+      # linear between cross sections, as the faces of the mesh are
+      t = (a - x) / (a - b)
+      z = section_z(a, y) * (1.0 - t) + section_z(b, y) * t
+      return max(skin_z(x, y), z)
+  return skin_z(x, y)
+
+
+def tail_fairing(m: int = 32) -> bpy.types.Object:
+  """Loft whose flat side stays just under the curved deck"""
+  me = bpy.data.meshes.new("tail_fairing")
+  bm = bmesh.new()
+  rings = []
+  for x in fairing_xs():
+    w = fairing_section(x)[1]
+    ring = []
+    for k in range(m + 1):
+      a = math.pi * k / m
+      y = w * math.cos(a)
+      ring.append(bm.verts.new((x, y, section_z(x, y))))
+    for k in range(1, m):
+      y = -w + 2.0 * w * k / m
+      ring.append(bm.verts.new((x, y, skin_z(x, y) - FAIR_SINK)))
+    rings.append(ring)
+  size = len(rings[0])
+  for r0, r1 in zip(rings[:-1], rings[1:]):
+    for k in range(size):
+      j = (k + 1) % size
+      bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+  bm.faces.new(rings[0][::-1])
+  bm.faces.new(rings[-1])
+  bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+  bm.to_mesh(me)
+  bm.free()
+  o = bpy.data.objects.new("tail_fairing", me)
+  bpy.context.collection.objects.link(o)
+  return o
+
+
+# the body's pieces as they were before joining, kept for the checks: name to
+# a list of (vertices, polygons) in the car's frame
+BODY_PIECES: dict = {}
+
+
+def keep_apart(parts: list) -> None:
+  """Copy each piece of the body into BODY_PIECES under its name"""
+  BODY_PIECES.clear()
+  bpy.context.view_layer.update()
+  for o in parts:
+    m = o.matrix_world
+    BODY_PIECES.setdefault(o.name.split(".")[0], []).append(
+      ([m @ v.co for v in o.data.vertices],
+       [list(q.vertices) for q in o.data.polygons]))
+
+
 def build_body() -> bpy.types.Object:
   red = mat("racing_red", (0.55, 0.025, 0.03), 0.15, 0.3)
   alu = mat("aluminium", (0.75, 0.76, 0.78), 0.9, 0.3)
   black = mat("black", (0.03, 0.03, 0.035), 0.0, 0.8)
   white = mat("white", (0.92, 0.92, 0.9), 0.0, 0.5)
   leather = mat("leather", (0.20, 0.10, 0.045), 0.0, 0.6)
-  skin = mat("helmet", (0.85, 0.82, 0.72), 0.0, 0.4)
   parts: list[bpy.types.Object] = []
   shell = finish(loft("shell"), red)
   # a real radiator opening and a real cockpit pit, cut into the shell
   cut(shell, prim("sphere", (2.05, 0.0, 0.02), (0.20, 0.145, 0.075)))
-  cut(shell, prim("sphere", (-0.02, 0.0, 0.31), (0.44, 0.20, 0.20)))
-  # elbow cut-out along the right side, where the arm reaches the lever
-  cut(shell, prim("sphere", (0.08, -0.20, 0.34), (0.34, 0.11, 0.11)))
-  # recess in the floor, right of centre and under the wheel, for the lever
-  cut(shell, prim("sphere", (0.20, -0.19, 0.20), (0.20, 0.10, 0.13)))
-  # seat pocket behind the pit: room for the hips and the lower back
-  cut(shell, prim("sphere", (-0.30, 0.0, 0.24), (0.22, 0.22, 0.22)))
+  # the cockpit: the pit; a notch in each side where the arms cross the
+  # skin; under the deck the room for the left elbow, and on the right for
+  # the lever, the hand on it and the right elbow; the seat
+  # pocket behind the pit, room for the hips and the lower back; and the
+  # footwell, room for the legs
+  for solid in (prim("sphere", *PIT_CUT), notch_cutter(1.0),
+                notch_cutter(-1.0), elbow_room_cutter(ELBOW_ROOM),
+                elbow_room_cutter(RIGHT_ROOM), lever_bay_cutter(),
+                prim("sphere", *SEAT_CUT), footwell_cutter()):
+    # the faces a cut leaves take the cutter's paint
+    solid.data.materials.clear()
+    solid.data.materials.append(red)
+    for face in solid.data.polygons:
+      face.material_index = 0
+    cut(shell, solid)
+  skin = uncut_skin()
+  lip = cockpit_lip(shell, skin)
   parts += shaft_apertures(shell)
+  drop_crumbs(shell)
   parts.append(shell)
   # radiator core and cockpit lining seen through the openings
   core = prim("sphere", (1.96, 0.0, 0.02), (0.06, 0.135, 0.068))
   parts.append(finish(core, black))
-  tub = prim("sphere", (-0.02, 0.0, 0.07), (0.41, 0.18, 0.09))
-  parts.append(finish(tub, leather))
+  tub = prim("sphere", (-0.02, 0.0, 0.02), (0.41, 0.18, 0.09))
+  tub.name = "tub"
+  tub = finish(tub, leather)
+  # the legs and the hips pass through the lining as they do through the
+  # shell; over the wall of the seat pocket it stays on, LINING thick
+  centre, semi = SEAT_CUT
+  seat = prim("sphere", centre, tuple(a - LINING for a in semi))
+  for solid in (footwell_cutter(), seat):
+    solid.data.materials.clear()
+    solid.data.materials.append(leather)
+    for face in solid.data.polygons:
+      face.material_index = 0
+    cut(tub, solid)
+  parts.append(tub)
   # chrome ring around it
   o = prim("torus", (2.02, 0.0, 0.02), rot=(0, math.pi / 2, 0),
            major_radius=0.14, minor_radius=0.011)
   o.scale = (0.56, 1.0, 1.0)
   parts.append(finish(o, alu))
-  # padded coaming around the cockpit opening
-  o = prim("torus", (-0.05, 0.0, 0.292), major_radius=1.0,
-           minor_radius=0.03)
-  o.scale = (0.49, 0.215, 0.55)
-  # no padding where the right arm crosses the rim
-  cut(o, prim("sphere", (0.08, -0.20, 0.30), (0.40, 0.14, 0.16)))
-  parts.append(finish(o, leather))
-  # headrest fairing running back toward the tail
-  o = prim("sphere", (-1.32, 0.0, 0.31), (0.75, 0.115, 0.06))
-  parts.append(finish(o, red))
+  # the leather gaiter stands on the floor of the lever bay and closes
+  # round the lever, which moves within it
+  gx, gy, gz = LEVER_BASE
+  boot = prim("cone", (gx, gy, gz + 0.020), radius1=0.036, radius2=0.019,
+              depth=0.04)
+  boot.name = "gaiter"
+  parts.append(finish(boot, mat("gaiter", (0.16, 0.09, 0.05), 0.0, 0.75)))
+  # padded coaming on the edge of the cockpit opening. The material goes
+  # on before the cut so that every face keeps it
+  o = finish(sweep("coaming", coaming_path(lip, skin), COAMING_R),
+             mat("coaming_leather", (0.20, 0.10, 0.045), 0.0, 0.6))
+  parts.append(o)
+  # headrest fairing running back along the deck toward the tail
+  parts.append(finish(tail_fairing(), red))
   # chrome grille bars across the radiator opening
   for dz in (-0.04, 0.0, 0.04):
     o = prim("cyl", (1.985, 0.0, 0.02 + dz), (0.005, 0.005, 0.13),
@@ -509,7 +1102,13 @@ def build_body() -> bpy.types.Object:
   o = prim("cone", (-2.04, 0.0, 0.055), rot=(0, math.radians(-90), 0),
            radius1=0.07, radius2=0.025, depth=0.22)
   parts.append(finish(o, alu))
-  parts.append(finish(prim("sphere", HUMP_C, HUMP_S), red))
+  hump = finish(prim("sphere", HUMP_C, HUMP_S), red)
+  # its underside would hang into the lever bay
+  room = lever_bay_cutter()
+  room.data.materials.clear()
+  room.data.materials.append(red)
+  cut(hump, room)
+  parts.append(hump)
   add_driver()
   build_lever()
   add_steering(parts)
@@ -530,7 +1129,11 @@ def build_body() -> bpy.types.Object:
   parts.append(finish(o, alu))
   # racing stripe along the nose and over the tail, beltline grooves
   parts.append(ribbon("stripe_nose", 1.98, 0.58, -0.055, 0.055, white))
-  parts.append(ribbon("stripe_tail", -0.62, -1.95, -0.055, 0.055, white))
+  # the stripe starts behind the steep rounded nose of the fairing
+  parts.append(ribbon("stripe_tail", FAIR_X0 - FAIR_NOSE - 0.01, -1.95,
+                      -0.055, 0.055, white,
+                      steps=80, height=tail_surface, across=16,
+                      breaks=fairing_xs() + [s[0] for s in STATIONS]))
   parts += skin_line(1.9, -1.2, 0.075, 0.0025, black)
   # leather bonnet strap around the nose
   xb = 1.55
@@ -583,9 +1186,11 @@ def build_body() -> bpy.types.Object:
                                 (math.pi / 2, 0, 0 if sy < 0 else math.pi),
                                 0.15), black))
   # tail fuel filler cap
-  o = prim("cyl", (-1.10, 0.0, 0.262), (0.045, 0.045, 0.012))
+  o = prim("cyl", (-1.10, 0.0, tail_surface(-1.10, 0.0) + 0.002),
+           (0.045, 0.045, 0.012))
   parts.append(finish(o, alu))
   parts += chassis_mounts()
+  keep_apart(parts)
   return join(parts, "car_body")
 
 
@@ -677,14 +1282,13 @@ def tread(phi: float, rho: float, z: float, r_out: float, hw: float) -> float:
 def build_wheel(name: str, radius: float, width: float) -> bpy.types.Object:
   """
   16 inch centre lock wire wheel with a cross ply all weather tyre.
-  Layer order from the middle: spinner, hub flanges, laced
-  spokes, alloy rim barrel, tyre sidewall, tread. Symmetric about z = 0
-  because one mesh serves both sides of the car.
+  Layer order from the middle: hub, hub flanges, laced spokes, alloy rim
+  barrel, tyre sidewall, tread. Symmetric about z = 0 because one mesh
+  serves both sides of the car; the spinner is separate (build_spinner)
   """
   tyre_m = mat("tyre", (0.04, 0.04, 0.045), 0.0, 0.88)
   alloy = mat("rim", (0.80, 0.81, 0.83), 0.92, 0.2)
   chrome = mat("spoke", (0.85, 0.86, 0.88), 0.95, 0.15)
-  spin = mat("spinner", (0.9, 0.9, 0.92), 1.0, 0.1)
   brass = mat("nipple", (0.75, 0.55, 0.2), 0.9, 0.3)
   parts: list[bpy.types.Object] = []
   seat_r, flange_r, well_r = 0.2032, 0.2205, 0.185
@@ -696,10 +1300,12 @@ def build_wheel(name: str, radius: float, width: float) -> bpy.types.Object:
            (flange_r, e)]
   inner = [(rho - 0.003, z) for rho, z in reversed(outer)]
   parts.append(finish(revolve("rim_barrel", outer + inner, 96), alloy))
-  # tyre: superellipse section pinched into the bead, with tread cut in
+  # tyre: outward of its widest line the section is exactly the torus that
+  # touches the road in core/src/tire.rs (tube radius half the width). The
+  # side below it is a superellipse pinched into the bead. Tread cut in
   hw = 0.5 * width
-  hh = 0.5 * (radius - seat_r)
-  rc = seat_r + hh
+  rc = radius - hw
+  hh = rc - seat_r
   n = 2.8
   # profile sampled densely across the crown so the tread resolves
   prof = []
@@ -707,8 +1313,7 @@ def build_wheel(name: str, radius: float, width: float) -> bpy.types.Object:
   for k in range(nu + 1):
     u = -0.5 * math.pi + math.pi * k / nu
     z = hw * (0.7 * u / (0.5 * math.pi) + 0.3 * math.sin(u))
-    prof.append((rc + hh * (1.0 - min(abs(z / hw), 1.0) ** n) ** (1.0 / n),
-                 z))
+    prof.append((rc + math.sqrt(max(hw * hw - z * z, 0.0)), z))
   for k in range(1, 14):
     z = hw * (1.0 - k / 14.0)
     prof.append((rc - hh * (1.0 - min(abs(z / hw), 1.0) ** n) ** (1.0 / n),
@@ -720,15 +1325,11 @@ def build_wheel(name: str, radius: float, width: float) -> bpy.types.Object:
   parts.append(finish(revolve(
     "tyre", prof, 480,
     lambda phi, rho, z: tread(phi, rho, z, radius, hw)), tyre_m))
-  # hub barrel, flanges and two eared spinners
-  parts.append(finish(prim("cyl", (0, 0, 0), (0.04, 0.04, 0.05)), chrome))
+  # hub barrel and flanges, no deeper than the flanges on either face
+  parts.append(finish(prim("cyl", (0, 0, 0), (0.04, 0.04, 0.043)), chrome))
   for sg in (1, -1):
     parts.append(finish(prim("cyl", (0, 0, sg * 0.040), (0.06, 0.06, 0.003)),
                         chrome))
-    parts.append(finish(prim("cyl", (0, 0, sg * 0.056), (0.042, 0.042, 0.012)),
-                        spin))
-    parts.append(finish(prim("cube", (0, 0, sg * 0.066),
-                             (0.052, 0.011, 0.008)), spin))
   # tangent laced spokes: 36 per row, exact hub flange to rim well anchors
   r_hub, r_end, dth = 0.058, well_r - 0.0035, math.radians(40.0)
   segs, nips = [], []
@@ -745,6 +1346,21 @@ def build_wheel(name: str, radius: float, width: float) -> bpy.types.Object:
   parts.append(finish(tubes("spokes", segs, 0.0022), chrome, False))
   parts.append(finish(tubes("nipples", nips, 0.0042, 8), brass, False))
   return join(parts, name)
+
+
+def build_spinner(name: str, side: float) -> bpy.types.Object:
+  """
+  Eared knock off spinner for the outer face of a wheel, in the wheel
+  frame. side = +1 puts it at positive z (outboard of a left wheel), -1
+  outboard of a right wheel
+  """
+  chrome = mat("spoke", (0.85, 0.86, 0.88), 0.95, 0.15)
+  spin = mat("spinner", (0.9, 0.9, 0.92), 1.0, 0.1)
+  return join([
+    finish(prim("cyl", (0, 0, side * 0.0465), (0.04, 0.04, 0.0035)), chrome),
+    finish(prim("cyl", (0, 0, side * 0.056), (0.042, 0.042, 0.012)), spin),
+    finish(prim("cube", (0, 0, side * 0.062), (0.052, 0.011, 0.008)), spin),
+  ], name)
 
 
 # ---------------------------------------------------------------------------
@@ -878,6 +1494,84 @@ def create_clevis_mount(pin, base, axis=(1.0, 0.0, 0.0), gap: float = 0.030,
   return out
 
 
+# how far the aft leg of a rear outrigger runs on past its foot, so that
+# its end is well under the skin where the tail narrows
+AFT_RUN_ON = 0.022
+# weld pad where an outrigger leg goes through the skin: half length along
+# the lean of the leg, half width, and how far it stands above and sinks
+# below the skin at its middle
+PAD_LONG = 0.058
+PAD_WIDE = 0.032
+PAD_ABOVE = 0.004
+PAD_BELOW = 0.007
+
+
+def tower_legs(k: int) -> list[tuple[Vector, Vector]]:
+  """End and top of the two legs of the shock tower at wheel k"""
+  _, sy = CORNERS[k]
+  P = corner_points(k)
+  zv = Vector((0.0, 0.0, Z0))
+  hub = P["hub"]
+  sb = P["sb"] - zv
+  legs = []
+  for dx in (-0.11, 0.11):
+    bx = sb.x + dx
+    by = sy * 0.13
+    if k < 2:
+      foot = Vector((bx, by, skin_z(bx, abs(by)) - 0.035))
+    else:
+      foot = Vector((bx, sy * 0.17, hub.z + 0.10 - Z0))
+      if dx < 0.0:
+        foot += (foot - sb).normalized() * AFT_RUN_ON
+    legs.append((foot, sb))
+  return legs
+
+
+def _outside_skin(p: Vector) -> float:
+  """Lateral distance of p beyond the shell side, negative within it"""
+  return abs(p.y) - skin_y(p.x, p.z)
+
+
+def skin_entry(end: Vector, top: Vector) -> Vector:
+  """Where the line from top down to end passes through the shell side"""
+  if _outside_skin(top) <= 0.0 or _outside_skin(end) >= 0.0:
+    raise ValueError("the leg does not pass through the side of the shell")
+  lo, hi = 0.0, 1.0
+  for _ in range(50):
+    mid = 0.5 * (lo + hi)
+    if _outside_skin(top.lerp(end, mid)) > 0.0:
+      lo = mid
+    else:
+      hi = mid
+  return top.lerp(end, hi)
+
+
+def skin_side_normal(p: Vector) -> Vector:
+  """Outward normal of the shell side at the point p on it"""
+  h = 1.0e-4
+  grad = [
+    _outside_skin(p + Vector(d) * h) - _outside_skin(p - Vector(d) * h)
+    for d in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+  ]
+  return Vector(grad).normalized()
+
+
+def weld_pad(end: Vector, top: Vector,
+             m: bpy.types.Material) -> bpy.types.Object:
+  """Oval plate on the skin around the leg that goes through it"""
+  at = skin_entry(end, top)
+  n = skin_side_normal(at)
+  lean = (top - end).normalized()
+  lean -= n * lean.dot(n)
+  lean.normalize()
+  across = n.cross(lean)
+  middle = at + n * (0.5 * (PAD_ABOVE - PAD_BELOW))
+  rim = [middle + lean * (PAD_LONG * math.cos(a))
+         + across * (PAD_WIDE * math.sin(a))
+         for a in (2.0 * math.pi * i / 32 for i in range(32))]
+  return prism(rim, n * (PAD_ABOVE + PAD_BELOW), m)
+
+
 def chassis_mounts() -> list[bpy.types.Object]:
   """Clevis brackets, standoff pylons and shock towers"""
   tube, steel = wb_mat("tube"), wb_mat("steel")
@@ -887,17 +1581,12 @@ def chassis_mounts() -> list[bpy.types.Object]:
     P = corner_points(k)
     # shock tower: A-frame of gunmetal tubes from the shell up to a steel
     # eye where the damper top is held (car.rs: sb)
-    hub = P["hub"]
     sb = P["sb"] - zv
     ax = Vector((1.0, 0.0, 0.0))
-    for dx in (-0.11, 0.11):
-      bx = sb.x + dx
-      by = sy * 0.13
-      if k < 2:
-        foot = Vector((bx, by, skin_z(bx, abs(by)) - 0.035))
-      else:
-        foot = Vector((bx, sy * 0.17, hub.z + 0.10 - Z0))
-      out.append(create_tube_between(foot, sb, 0.019, tube))
+    for foot, top in tower_legs(k):
+      out.append(create_tube_between(foot, top, 0.019, tube))
+      if k >= 2:
+        out.append(weld_pad(foot, top, tube))
     out.append(create_tube_between(sb - ax * 0.032, sb + ax * 0.032,
                                    0.021, steel))
     if k < 2:
@@ -922,7 +1611,8 @@ def chassis_mounts() -> list[bpy.types.Object]:
         hw, zb, zt, n = station_at(pin.x)
         zc = 0.5 * (zb + zt)
         belly = zc - (skin_z(pin.x, pin.y) - zc)
-        reach = min(0.08, max(0.022, belly - pin.z))
+        # at least far enough that the pad clears the 21 mm eye sleeve
+        reach = min(0.08, max(0.026, belly - pin.z))
       base = pin + d * reach
       out += create_clevis_mount(pin, base, axis)
       s = reach
@@ -932,6 +1622,10 @@ def chassis_mounts() -> list[bpy.types.Object]:
         out.append(create_tube_between(base, pin + d * (s + 0.02), 0.016,
                                        tube))
   return out
+
+
+# distance from the pivot pin to where a wishbone leg turns outward
+ARM_NECK = 0.042
 
 
 def _arm(name: str, k: int, inner: tuple[str, str], apex: str,
@@ -945,15 +1639,25 @@ def _arm(name: str, k: int, inner: tuple[str, str], apex: str,
   r = 0.017 if lower else 0.015
   ax = Vector((1.0, 0.0, 0.0))
   parts: list[bpy.types.Object] = []
+  knees = []
   for e in (la, lb_):
-    parts.append(create_tube_between(e, lc, r, tube))
+    # a slim neck leaves the eye square to the pin, between the cheeks,
+    # and only beyond them does the leg turn toward the ball joint
+    away = lc - e
+    away.x = 0.0
+    knee = e + away.normalized() * ARM_NECK
+    knees.append(knee)
+    parts.append(create_tube_between(e, knee, 0.012, tube))
+    parts.append(prism_sphere(knee, r, tube))
+    parts.append(create_tube_between(knee, lc, r, tube))
     # eye sleeve that rides between the clevis cheeks
     parts.append(create_tube_between(e - ax * 0.014, e + ax * 0.014, 0.021,
                                      tube))
   # weld gusset: flat triangle plus a short cross-brace near the apex
-  ta, tb = lc + (la - lc) * 0.30, lc + (lb_ - lc) * 0.30
+  ka, kb = knees
+  ta, tb = lc + (ka - lc) * 0.30, lc + (kb - lc) * 0.30
   parts.append(create_tube_between(ta, tb, 0.011, tube))
-  g1, g2 = lc + (la - lc) * 0.46, lc + (lb_ - lc) * 0.46
+  g1, g2 = lc + (ka - lc) * 0.46, lc + (kb - lc) * 0.46
   n = (g1 - lc).cross(g2 - lc).normalized()
   parts.append(prism([lc, g1, g2], n * 0.008, tube))
   # ball joint housing: steel cup around the outer tip
@@ -1002,7 +1706,7 @@ def build_rotor(name: str, side: float) -> bpy.types.Object:
 
 
 def _caliper(P: dict[str, Vector], sy: float, L) -> list[bpy.types.Object]:
-  """Gold monobloc two piston caliper on the knuckle, rear of the hub"""
+  """Gold monobloc caliper on the knuckle, rear of the hub"""
   gold = mat("caliper", (0.78, 0.55, 0.08), 0.6, 0.3)
   pad = mat("pad", (0.05, 0.05, 0.05), 0.0, 0.9)
   steel, alu = wb_mat("steel"), wb_mat("alu")
@@ -1026,20 +1730,16 @@ def _caliper(P: dict[str, Vector], sy: float, L) -> list[bpy.types.Object]:
   d0, d1 = 0.079, 0.059  # rotor faces, inboard then outboard
   g = 0.003
   y_in = (d0 + g, d0 + g + 0.024)
-  y_out = (d1 - g - 0.022, d1 - g)
+  # the outer half stops short of the inboard spoke row of the wheel
+  y_out = (d1 - g - 0.018, d1 - g)
   A = 0.30
-  parts.append(sector(0.100, 0.175, -A, A, *y_in, gold))
-  parts.append(sector(0.100, 0.175, -A, A, *y_out, gold))
+  parts.append(sector(0.110, 0.175, -A, A, *y_in, gold))
+  parts.append(sector(0.110, 0.175, -A, A, *y_out, gold))
   # bridge over the outer edge of the disc
   parts.append(sector(0.156, 0.175, -A, A, y_out[0], y_in[1], gold))
   # pads either side of the disc
-  parts.append(sector(0.108, 0.150, -0.22, 0.22, d0, d0 + g, pad))
-  parts.append(sector(0.108, 0.150, -0.22, 0.22, d1 - g, d1, pad))
-  # two piston faces on the outboard half
-  for a in (-0.17, 0.17):
-    c = pt(-0.130 * math.cos(a), y_out[0], 0.130 * math.sin(a))
-    c2 = pt(-0.130 * math.cos(a), y_out[0] - 0.003, 0.130 * math.sin(a))
-    parts.append(create_tube_between(c, c2, 0.013, steel))
+  parts.append(sector(0.112, 0.150, -0.22, 0.22, d0, d0 + g, pad))
+  parts.append(sector(0.112, 0.150, -0.22, 0.22, d1 - g, d1, pad))
   # alloy mounting bracket from the knuckle web (plane y_in = 0.105)
   poly = [pt(x, 0.105, z) for x, z in ((-0.050, -0.028), (-0.125, -0.040),
                                        (-0.125, 0.040), (-0.050, 0.028))]
@@ -1075,7 +1775,7 @@ def _upright(name: str, k: int) -> bpy.types.Object:
   parts.append(prism(poly, Ld(Vector((0, sy * 0.016, 0))), alu))
   # hub carrier boss reaching into the wheel
   parts.append(create_tube_between(L(P["hub_in"] - Vector((0, sy * 0.02, 0))),
-                                   L(hub + Vector((0, -sy * 0.03, 0))),
+                                   L(hub + Vector((0, -sy * 0.046, 0))),
                                    0.044, alu))
   # sockets for the two ball joints
   if k < 2:
@@ -1092,8 +1792,8 @@ def _upright(name: str, k: int) -> bpy.types.Object:
     # sleeve sliding on the strut, braced to the hub carrier
     up_d = (P["t_top"] - P["ub"]).normalized()
     ub = P["ub"]
-    parts.append(create_tube_between(L(ub - up_d * 0.10), L(ub + up_d * 0.11),
-                                     0.034, alu))
+    parts.append(create_tube_between(
+      L(ub - up_d * 0.05), L(ub + up_d * 0.11), 0.034, alu))
     # chrome collar at the top of the sleeve
     parts.append(create_tube_between(L(ub + up_d * 0.105),
                                      L(ub + up_d * 0.125), 0.040, steel))
@@ -1120,8 +1820,8 @@ def _upright(name: str, k: int) -> bpy.types.Object:
                                      L(ub + Vector((0.050, 0, 0))), 0.008,
                                      steel))
     # rubber boot ring under the sleeve
-    parts.append(create_tube_between(L(ub - up_d * 0.10),
-                                     L(ub - up_d * 0.125), 0.037, steel))
+    parts.append(create_tube_between(L(ub - up_d * 0.05),
+                                     L(ub - up_d * 0.075), 0.037, steel))
     # ear for the radius arm
     parts.append(create_tube_between(L(P["hub_in"]), L(P["r_o"]), 0.013,
                                      alu))
@@ -1159,6 +1859,8 @@ def build_wishbone_pair(k: int) -> tuple:
 def build_all() -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
   """Fresh scene with the body and the two wheel meshes"""
   bpy.ops.wm.read_factory_settings(use_empty=True)
+  _MATS.clear()
+  _WB_MATS.clear()
   body = build_body()
   wf = build_wheel("wheel_front", 0.375, 0.14)
   wr = build_wheel("wheel_rear", 0.405, 0.19)
@@ -1168,6 +1870,8 @@ def build_all() -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
   build_glove(-1.0).location = (0.0, 0.0, -0.6)
   CORNER_MESHES["rotor_L"] = build_rotor("rotor_L", -1.0)
   CORNER_MESHES["rotor_R"] = build_rotor("rotor_R", 1.0)
+  CORNER_MESHES["spinner_L"] = build_spinner("spinner_L", 1.0)
+  CORNER_MESHES["spinner_R"] = build_spinner("spinner_R", -1.0)
   return body, wf, wr
 
 

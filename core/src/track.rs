@@ -1,7 +1,6 @@
 //! A closed circuit: centre line, racing line, speed profile, grip map
 use std::sync::Arc;
 
-use crate::env::Noise2;
 use crate::math::*;
 use crate::terrain::Terrain;
 use crate::tire::Surface;
@@ -25,30 +24,12 @@ pub struct Track {
   pub line_kappa: Vec<f64>,
   /// Planned speed at each sample, built for a given grip level
   pub vprof: Vec<f64>,
-  grid: Arc<Grid>,
-  grip_noise: Option<Noise2>,
 }
 
-pub struct Grid {
-  x0: f64,
-  y0: f64,
-  cell: f64,
-  nx: usize,
-  ny: usize,
-  v: Vec<f32>,
-}
-
-impl Grid {
-  pub fn at(&self, x: f64, y: f64) -> f64 {
-    let i = ((x - self.x0) / self.cell).floor();
-    let j = ((y - self.y0) / self.cell).floor();
-    if i < 0.0 || j < 0.0 || i >= self.nx as f64 || j >= self.ny as f64 {
-      return 0.45;
-    }
-    self.v[j as usize * self.nx + i as usize] as f64
-  }
-}
-
+/// One point of the centripetal Catmull-Rom curve from p1 to p2, t from
+/// 0 to 1. The knots are spaced by the square root of the distance across
+/// the ground between neighbours, which never makes a loop or a cusp
+/// within a span, however unevenly the points are spaced
 fn catmull(
   p0: [f64; 3],
   p1: [f64; 3],
@@ -56,17 +37,26 @@ fn catmull(
   p3: [f64; 3],
   t: f64,
 ) -> [f64; 3] {
-  let t2 = t * t;
-  let t3 = t2 * t;
-  let mut o = [0.0; 3];
-  for k in 0..3 {
-    o[k] = 0.5
-      * ((2.0 * p1[k])
-        + (-p0[k] + p2[k]) * t
-        + (2.0 * p0[k] - 5.0 * p1[k] + 4.0 * p2[k] - p3[k]) * t2
-        + (-p0[k] + 3.0 * p1[k] - 3.0 * p2[k] + p3[k]) * t3);
-  }
-  o
+  let gap = |a: [f64; 3], b: [f64; 3]| {
+    let g = (b[0] - a[0]).hypot(b[1] - a[1]).sqrt();
+    assert!(g > 0.0, "two neighbouring track points coincide");
+    g
+  };
+  let t0 = 0.0;
+  let t1 = t0 + gap(p0, p1);
+  let t2 = t1 + gap(p1, p2);
+  let t3 = t2 + gap(p2, p3);
+  let u = t1 + t * (t2 - t1);
+  let mix = |a: [f64; 3], b: [f64; 3], ta: f64, tb: f64| {
+    let w = (u - ta) / (tb - ta);
+    [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * w)
+  };
+  let a1 = mix(p0, p1, t0, t1);
+  let a2 = mix(p1, p2, t1, t2);
+  let a3 = mix(p2, p3, t2, t3);
+  let b1 = mix(a1, a2, t0, t2);
+  let b2 = mix(a2, a3, t1, t3);
+  mix(b1, b2, t1, t2)
 }
 
 impl Track {
@@ -168,24 +158,12 @@ impl Track {
       line_head: vec![],
       line_kappa: vec![],
       vprof: vec![],
-      grid: Arc::new(Grid {
-        x0: 0.0,
-        y0: 0.0,
-        cell: 1.0,
-        nx: 0,
-        ny: 0,
-        v: vec![],
-      }),
-      grip_noise: None,
     };
     tr.derive();
     tr.build_line();
-    tr.build_grid();
-    if tr.z.iter().any(|v| v.abs() > 1e-9) {
-      tr.terrain = Arc::new(Terrain::from_road(
-        &tr.c, &tr.tan, &tr.z, tr.ds, 40.0, 400.0, 4.0,
-      ));
-    }
+    tr.terrain = Arc::new(Terrain::from_road(
+      &tr.c, &tr.tan, &tr.line, &tr.z, tr.ds, width, 40.0, 400.0, 4.0,
+    ));
     tr.plan_speeds(7.2, 7.0, 75.0);
     tr
   }
@@ -267,78 +245,17 @@ impl Track {
     }
   }
 
-  fn build_grid(&mut self) {
-    let (mut xmin, mut xmax, mut ymin, mut ymax) =
-      (1e9f64, -1e9f64, 1e9f64, -1e9f64);
-    for p in &self.c {
-      xmin = xmin.min(p[0]);
-      xmax = xmax.max(p[0]);
-      ymin = ymin.min(p[1]);
-      ymax = ymax.max(p[1]);
-    }
-    let pad = 60.0;
-    let (x0, y0) = (xmin - pad, ymin - pad);
-    let cell = 1.0;
-    let nx = ((xmax - xmin + 2.0 * pad) / cell) as usize + 1;
-    let ny = ((ymax - ymin + 2.0 * pad) / cell) as usize + 1;
-    let mut v = vec![0.45f32; nx * ny];
-    let half = 0.5 * self.width;
-    // far to near so that the nearer zone wins
-    let zones: [(f64, f32); 4] = [
-      (half + 14.0, 0.6),
-      (half + 1.2, 0.8),
-      (half + 0.0, 1.0),
-      (0.0, 1.0),
-    ];
-    for (reach, g) in zones.iter() {
-      let steps = (*reach / 0.4).ceil() as i32;
-      for i in 0..self.n() {
-        for k in -steps..=steps {
-          let d = k as f64 * 0.4;
-          let x = self.c[i][0] + self.nrm[i][0] * d;
-          let y = self.c[i][1] + self.nrm[i][1] * d;
-          let ci = ((x - x0) / cell) as usize;
-          let cj = ((y - y0) / cell) as usize;
-          if ci < nx && cj < ny {
-            v[cj * nx + ci] = *g;
-          }
-        }
-      }
-    }
-    self.grid = Arc::new(Grid {
-      x0,
-      y0,
-      cell,
-      nx,
-      ny,
-      v,
-    });
-  }
-
   /// Seed the physical randomness of the surface: grip texture, damp
-  /// patches and road bumps
+  /// patches and road bumps. Must come before the ground is shared
   pub fn set_environment(&mut self, seed: u64) {
-    self.grip_noise = Some(Noise2::new(seed ^ 0xA5A5_5A5A));
-    if let Some(t) = Arc::get_mut(&mut self.terrain) {
-      t.set_bumps(seed ^ 0x1234_5678);
-    }
+    Arc::get_mut(&mut self.terrain)
+      .expect("the ground is already shared and cannot be reshaped")
+      .set_environment(seed ^ 0x1234_5678, seed ^ 0xA5A5_5A5A);
   }
 
   pub fn surface(&self) -> Surface {
-    let g = self.grid.clone();
-    let noise = self.grip_noise;
-    Arc::new(move |x, y| {
-      let base = g.at(x, y);
-      match noise {
-        None => base,
-        Some(n) => {
-          // rubber and dust texture, and rare large damp or oily patches
-          let tex = 0.05 * n.at(x, y, 10.0) + 0.02 * n.at(x, y + 37.0, 2.5);
-          let damp = (n.at(x + 500.0, y, 70.0) - 0.55).max(0.0) / 0.45;
-          base * (1.0 + tex - 0.15 * damp)
-        }
-      }
-    })
+    let ground = self.terrain.clone();
+    Arc::new(move |x, y| ground.grip(x, y))
   }
 
   /// Speed plan: lateral limit, crest limit, engine limited push and
@@ -413,6 +330,14 @@ impl Track {
       }
     }
     best
+  }
+
+  /// Whether any centre line sample is within reach of (x, y)
+  pub fn locate_global_within(&self, x: f64, y: f64, reach: f64) -> bool {
+    self
+      .c
+      .iter()
+      .any(|c| (c[0] - x).powi(2) + (c[1] - y).powi(2) < reach * reach)
   }
 
   pub fn locate_global(&self, x: f64, y: f64) -> usize {

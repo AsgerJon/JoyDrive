@@ -24,7 +24,7 @@ fn main() {
   let polys = &sim.car.arm_pts;
   // distance from a world point on body i to that body's drawn outline
   let outline = |i: usize, p: V3| -> Option<f64> {
-    // the chassis outline holds shock towers only, not the whole shell
+    // the chassis is the whole car_body mesh and has no outline here
     if w.bodies[i].name == "chassis" {
       return None;
     }

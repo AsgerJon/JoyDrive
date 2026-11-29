@@ -12,8 +12,12 @@ use std::sync::Arc;
 
 use crate::bearing::*;
 use crate::body::*;
+use crate::glb::*;
 use crate::joint::*;
+use crate::link_contact::*;
 use crate::math::*;
+use crate::mesh_contact::MeshContact;
+use crate::rim_contact::RimContact;
 use crate::terrain::*;
 use crate::tire::*;
 use crate::world::*;
@@ -144,6 +148,22 @@ pub struct Car {
   pub lsd_j: usize,
   pub servo_j: usize,
   pub engine_el: usize,
+  /// Element for ground contact with what is drawn on the chassis
+  pub skin_el: usize,
+  /// Elements for ground contact of the front wishbones and of the coil
+  /// springs: bin/hullcheck shows that these can leave the rest of the
+  /// contact hull
+  pub wishbone_els: Vec<usize>,
+  pub spring_el: usize,
+  /// Elements for the hard contact of each wheel's rim and brake disc,
+  /// met once the tyre has given way that far
+  pub rim_els: [usize; 4],
+  /// Elements for ground contact of the uprights and the wheel spinners,
+  /// which the ground can reach once a tyre has given way
+  pub upright_els: [usize; 4],
+  pub spinner_els: [usize; 4],
+  /// Drive line parts as drawn: body, radius, length about its local Z
+  pub drawn: Vec<(usize, f64, f64)>,
   pub tire_el: [usize; 4],
   pub lod: Lod,
   /// Gear currently locked to the main shaft, 0 for neutral
@@ -238,6 +258,101 @@ impl Frame {
   }
 }
 
+/// How a rod joint is drawn between its two ends: its kind and its radius.
+/// The server sends the radius, and contact uses the same one
+pub fn drawn_link(spring: Option<(f64, f64)>) -> (&'static str, f64) {
+  match spring {
+    Some((k, _)) if k >= 2.0e5 => ("rod", 0.012),
+    Some((k, _)) if k > 0.0 => ("spring", 0.030),
+    Some(_) => ("damper", 0.020),
+    None => ("rod", 0.012),
+  }
+}
+
+/// Meshes of the front wishbones, each on its own body: wheel and mesh name
+const WISHBONES: [(usize, &str); 4] = [
+  (FL, "arm_lo_FL"),
+  (FR, "arm_lo_FR"),
+  (FL, "arm_hi_FL"),
+  (FR, "arm_hi_FR"),
+];
+
+/// Meshes of the car model that ride rigidly on the chassis
+const CHASSIS_MESHES: [&str; 6] = [
+  "car_body",
+  "steer_rim",
+  "driver_head",
+  "driver_torso",
+  "driver_legs",
+  "gear_lever",
+];
+
+/// Sides of a drawn cylinder, the radial_segments of godot/main.gd
+const CYL_SIDES: usize = 24;
+
+/// The sizes at which the drive line is drawn. The contact surface comes
+/// from the same list, so what shows is what can touch
+fn drive_line(
+  teeth: &GearTeeth,
+  single: [usize; 6],
+  free: &[usize; 6],
+  side: &[usize; 2],
+  pin: &[usize; 2],
+) -> Vec<(usize, f64, f64)> {
+  let [fly, input, lay, main, carrier, steer] = single;
+  let mut out = vec![
+    (fly, 0.14, 0.05),
+    (input, 0.03, 1.9),
+    (lay, 0.03, 0.28),
+    (main, 0.03, 0.28),
+    (carrier, 0.11, 0.05),
+    (steer, 0.012, 0.25),
+  ];
+  for g in 0..6 {
+    out.push((free[g], 0.03 + 0.0012 * teeth.free[g], 0.018));
+  }
+  for k in 0..2 {
+    out.push((side[k], 0.05, 0.03));
+    out.push((pin[k], 0.025, 0.04));
+  }
+  out
+}
+
+/// All that is drawn rigidly on the chassis, as triangles in its frame:
+/// the model's own meshes at their drawn pose, then the drive line
+/// cylinders. A cylinder looks the same however it has spun, so they ride
+/// on the chassis here; ground friction on them does not reach the shafts
+fn chassis_surface(
+  bs: &[Body],
+  chassis: usize,
+  drawn: &[(usize, f64, f64)],
+) -> Vec<[V3; 3]> {
+  let model = Glb::read(CAR_GLB);
+  let mut out = Vec::new();
+  for name in CHASSIS_MESHES {
+    out.extend(model.triangles(name));
+  }
+  for &(b, r, len) in drawn {
+    let centre = bs[chassis].local_point(bs[b].pos);
+    let axis = bs[chassis].rot.inv_rot(bs[b].rot.rot(V3::Z));
+    let u = axis.perp();
+    let v = axis.cross(u);
+    let rim = |end: f64, k: usize| {
+      let (s, c) = (TAU * k as f64 / CYL_SIDES as f64).sin_cos();
+      centre + axis * (end * len) + (u * c + v * s) * r
+    };
+    for k in 0..CYL_SIDES {
+      let (a0, a1) = (rim(-0.5, k), rim(-0.5, k + 1));
+      let (b0, b1) = (rim(0.5, k), rim(0.5, k + 1));
+      out.push([a0, a1, b1]);
+      out.push([a0, b1, b0]);
+      out.push([centre - axis * (0.5 * len), a1, a0]);
+      out.push([centre + axis * (0.5 * len), b0, b1]);
+    }
+  }
+  out
+}
+
 fn add_shaft(
   w: &mut World,
   name: &str,
@@ -281,6 +396,13 @@ impl Car {
       lsd_j: 0,
       servo_j: 0,
       engine_el: 0,
+      skin_el: 0,
+      wishbone_els: vec![],
+      spring_el: 0,
+      rim_els: [0; 4],
+      upright_els: [0; 4],
+      spinner_els: [0; 4],
+      drawn: vec![],
       tire_el: [0; 4],
       lod: Lod::Balls,
       engaged: 0,
@@ -320,15 +442,11 @@ impl Car {
     let (ex, ey, ez) = (f.d(V3::X), f.d(V3::Y), f.d(V3::Z));
     let t = spec.tooth.clone();
 
-    // chassis with a skid plate shape for scraping the ground
-    let mut ch = Body::new("chassis", f.p(0.0, 0.0, 0.30))
+    // no collision shape: the chassis meets the ground only through points
+    // on its visible surfaces, added further down
+    let ch = Body::new("chassis", f.p(0.0, 0.0, 0.30))
       .with_rot(f.q)
       .with_mass(540.0, v3(120.0, 560.0, 600.0));
-    ch.shapes.push(
-      Shape::new(Geo::Box(v3(1.7, 0.30, 0.08)))
-        .at(v3(0.0, 0.0, -0.12))
-        .with_mu(0.4, 0.0),
-    );
     let chassis = w.add_body(ch);
     let shaft_z = 0.24;
 
@@ -504,7 +622,7 @@ impl Car {
       let hub_in = wc - ey * (sy * 0.095);
       let lname = ["arm_lo_FL", "arm_lo_FR", "arm_lo_RL", "arm_lo_RR"][k];
       let hname = ["arm_hi_FL", "arm_hi_FR", "arm_hi_RL", "arm_hi_RR"][k];
-      let (sa, sb, k_s, c_s, sbx);
+      let (sa, sb, k_s, c_s);
       if front {
         let lp1 = f.p(xw + 0.24, sy * 0.16, rad - 0.18);
         let lp2 = f.p(xw - 0.24, sy * 0.16, rad - 0.18);
@@ -554,7 +672,6 @@ impl Car {
         let c2 = lp2 + (lb - lp2) * t;
         sa = (c1 + c2) * 0.5;
         sb = f.p(xw, sy * 0.26, rad + 0.18);
-        sbx = xw;
         let loc: Vec<V3> = [c1, c2]
           .iter()
           .map(|p| w.bodies[arm_lo[k]].local_point(*p))
@@ -604,33 +721,19 @@ impl Car {
         let a4 = ul(h_end);
         arm_pts.push((upright[k], 0.012, vec![a1, a4]));
         sa = ub;
-        sbx = xw;
         sb = t_top;
         k_s = 73_000.0;
         c_s = 3_400.0;
       }
-      if front {
-        // shock tower: a tube from inside the shell out to the top mount,
-        // welded to the chassis, so the damper top is held by real steel
-        let base = f.p(sbx, sy * 0.10, rad + 0.05);
-        let loc: Vec<V3> = [base, sb]
-          .iter()
-          .map(|p| w.bodies[chassis].local_point(*p))
-          .collect();
-        arm_pts.push((chassis, 0.016, loc));
-      } else {
-        // outrigger A-frame carrying the strut top above the shell
-        for dx in [-0.11, 0.11] {
-          let foot = f.p(sbx + dx, sy * 0.17, rad + 0.10);
-          let loc: Vec<V3> = [foot, sb]
-            .iter()
-            .map(|p| w.bodies[chassis].local_point(*p))
-            .collect();
-          arm_pts.push((chassis, 0.019, loc));
-        }
-        // the strut tube itself, from the top eye to below the upright
+      // the shock towers and outriggers welded to the chassis are part
+      // of the car_body mesh, so only moving parts are outlined here
+      if !front {
+        // the strut tube itself, from the top eye down into the sleeve of
+        // the upright. It stops short of the lower joint: a tail showing
+        // below the boot would lie inside the brace to the hub. This end
+        // stays hidden from 80 mm of droop to about 100 mm of bump
         let dir = (ub - sb).norm();
-        let tip = ub + dir * 0.08;
+        let tip = ub - dir * 0.03;
         let st = arm_lo[k];
         let loc: Vec<V3> = [sb, tip]
           .iter()
@@ -724,24 +827,73 @@ impl Car {
         c: 2.0,
       }));
     }
-    if !terrain.is_flat() {
-      let mut pts = Vec::new();
-      for x in [-1.7, 0.0, 1.7] {
-        for y in [-0.30, 0.30] {
-          pts.push(v3(x, y, -0.20));
+    // parts the front end draws as plain cylinders, at these sizes
+    let drawn = drive_line(
+      &spec.tooth,
+      [fly, input, lay, main, carrier, steer_body],
+      &free,
+      &side,
+      &pin,
+    );
+    // flat or uneven, the ground meets exactly what is drawn
+    let skin = chassis_surface(&w.bodies, chassis, &drawn);
+    let contact =
+      MeshContact::new(w, chassis, 0, terrain.clone(), skin, 0.4);
+    let skin_el = w.add_element(Box::new(contact));
+    let model = Glb::read(CAR_GLB);
+    let mut wishbone_els = Vec::new();
+    for (k, name) in WISHBONES {
+      let body = if name.starts_with("arm_lo") {
+        arm_lo[k]
+      } else {
+        arm_hi[k]
+      };
+      // the front end places this mesh at its body, as it stands in file
+      let tris = model.mesh_triangles(name);
+      let c = MeshContact::new(w, body, 0, terrain.clone(), tris, 0.4);
+      wishbone_els.push(w.add_element(Box::new(c)));
+    }
+    let springs: Vec<Link> = w
+      .joints
+      .iter()
+      .filter_map(|j| match j.kind {
+        JKind::Rod { la, lb, spring, .. } => {
+          let (kind, r) = drawn_link(spring);
+          (kind == "spring").then_some(Link {
+            a: j.a,
+            la,
+            b: j.b,
+            lb,
+            r,
+          })
         }
+        _ => None,
+      })
+      .collect();
+    let c = LinkContact::new(w, 0, terrain.clone(), springs, 0.4);
+    let spring_el = w.add_element(Box::new(c));
+    let mut rim_els = [0usize; 4];
+    let mut upright_els = [0usize; 4];
+    let mut spinner_els = [0usize; 4];
+    for k in 0..4 {
+      let corner = ["FL", "FR", "RL", "RR"][k];
+      let side = if k % 2 == 0 { "L" } else { "R" };
+      for (els, body, mesh) in [
+        (&mut upright_els, upright[k], format!("upright_{corner}")),
+        (&mut spinner_els, wheel[k], format!("spinner_{side}")),
+      ] {
+        let tris = model.mesh_triangles(&mesh);
+        let c = MeshContact::new(w, body, 0, terrain.clone(), tris, 0.4);
+        els[k] = w.add_element(Box::new(c));
       }
-      pts.push(v3(-1.7, 0.0, -0.20));
-      pts.push(v3(1.7, 0.0, -0.20));
-      let slot = w.alloc_slots(pts.len());
-      w.add_element(Box::new(SkidContact {
-        body: chassis,
-        ground: 0,
-        terrain: terrain.clone(),
-        pts,
-        slot,
-        mu: 0.4,
-      }));
+      // the meshes the front end puts on this wheel that reach furthest
+      let axle = if k < 2 { "wheel_front" } else { "wheel_rear" };
+      let rotor = if k % 2 == 0 { "rotor_L" } else { "rotor_R" };
+      let mut steel = model.material_triangles(axle, "rim");
+      steel.extend(model.mesh_triangles(rotor));
+      let points: Vec<V3> = steel.into_iter().flatten().collect();
+      let c = RimContact::new(wheel[k], terrain.clone(), &points);
+      rim_els[k] = w.add_element(Box::new(c));
     }
     let engine_el = w.add_element(Box::new(Engine::gp1500(fly, chassis)));
     w.bodies[fly].ang = ex * (1500.0 * TAU / 60.0);
@@ -771,6 +923,13 @@ impl Car {
       lsd_j,
       servo_j,
       engine_el,
+      skin_el,
+      wishbone_els,
+      spring_el,
+      rim_els,
+      upright_els,
+      spinner_els,
+      drawn,
       tire_el,
       lod: Lod::Balls,
       engaged: 0,
@@ -780,6 +939,20 @@ impl Car {
       arm_pts,
       wind: crate::env::Wind::calm(),
     }
+  }
+
+  /// The hub end of a rear half shaft in the frame of its upright: where
+  /// the rod joint that stands for the shaft in the physics holds it
+  pub fn half_shaft_end(&self, w: &World, k: usize) -> V3 {
+    w.joints
+      .iter()
+      .find_map(|j| match j.kind {
+        JKind::Rod {
+          lb, spring: None, ..
+        } if j.a == self.chassis && j.b == self.upright[k] => Some(lb),
+        _ => None,
+      })
+      .expect("a rear wheel has a half shaft")
   }
 
   /// Switch between ball by ball hub bearings and a plain hinge

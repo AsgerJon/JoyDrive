@@ -20,23 +20,20 @@ var links: Array = []
 var link_nodes: Array[MeshInstance3D] = []
 var car_info: Dictionary = {}
 var scene_kind := ""
-var line_node: MeshInstance3D = null
+var fine_material: ShaderMaterial = null
+# every material the ground is drawn with
+var ground_materials: Array[ShaderMaterial] = []
+# the ground of the scene about to arrive
+var next_ground := PackedByteArray()
+var show_line := false
 
 # driver rig under the chassis node: a wheel that turns with the steering
 # pinion, a head that looks into the corner and arms posed by two bone IK
-const STEER_POS := Vector3(0.30, 0.0, 0.41)
-const STEER_TILT := -65.0
-const STEER_R := 0.185
-const HEAD_PIVOT := Vector3(-0.265, 0.0, 0.465)
-const SHOULDER := Vector3(-0.30, 0.205, 0.38)
-const ARM_UP := 0.27
-const ARM_FORE := 0.39
-const HAND_LIMIT := 1.1
-const HIP := Vector3(-0.33, 0.0, 0.19)
-const LEVER_BASE := Vector3(0.25, -0.20, 0.11)
-const WRIST_LEN := 0.075
-const REST_ELBOW := -0.175
-const LEVER_LEN := 0.12
+const Arm := preload("res://driver_arm.gd")
+# the torso's own shoulder, the ball that moves with the shoulder joint:
+# where it sits from the joint, and its size
+const SHOULDER_BALL := Vector3(0.0, -0.020, 0.010)
+const SHOULDER_BALL_R := 0.070
 const SHIFT_TIME := 1.1
 var rig_chassis: Node3D = null
 var rig_steer: Node3D = null
@@ -44,8 +41,8 @@ var rig_head: Node3D = null
 var rig_arm: Array = []
 var steer_unwrapped := 0.0
 var steer_prev := 0.0
-var hand_disp: Array[float] = [0.0, 0.0]
-var hand_shift: Array[float] = [0.0, 0.0]
+# each hand's hold on the rim and, the right one, its way to the lever
+var hand_state: Array[Dictionary] = [{}, {}]
 var head_yaw := 0.0
 var head_pitch := 0.0
 var head_roll := 0.0
@@ -63,17 +60,32 @@ var shift_t := -1.0
 var rig_time := 0.0
 
 var cam := Camera3D.new()
+# a light from below, on only while the camera is under the horizon: the sun
+# alone leaves the car's underside too dark to look over
+var belly_light := DirectionalLight3D.new()
 var cam_pos := Vector3.ZERO
 var cam_yaw := 0.0
 var cam_z := 0.0
 # mouse look for the chase camera: orbit angle, elevation, distance
 var look_yaw := 0.0
 var look_pitch := 0.33
+# the camera goes from nearly straight above to nearly straight below
+const LOOK_LOWEST := -1.4
+const LOOK_HIGHEST := 1.45
+# below this elevation the camera comes to swing round the car itself, not
+# a point above it, over the next LOOK_SINK radians
+const LOOK_LEVEL := 0.03
+const LOOK_SINK := 0.35
+# what the ground makes way for: half sizes of an ellipsoid round the body,
+# its middle in the car's frame, and of one round each wheel
+const BODY_AT := Vector3(0.0, 0.0, 0.10)
+const BODY_SIZE := Vector3(2.30, 0.55, 0.36)
+const WHEEL_SIZE := Vector3(0.42, 0.24, 0.32)
+const BELLY_LIGHT := 0.8
 var look_dist := 6.9
 var orbit := 0.6
 var orbit_dist := 2.0
 var hud := Label.new()
-var glb_scene: PackedScene = null
 var glb_root: Node = null
 
 var tel := PackedFloat32Array()
@@ -109,24 +121,12 @@ var rpm_s := 1000.0
 var load_s := 0.35
 
 
-# true only when the import file exists and the imported scene it names
-# is really on disk (a stale .import file would make load() fail)
-func _model_imported() -> bool:
-  if not FileAccess.file_exists("res://car.glb.import"):
-    return false
-  var txt := FileAccess.get_file_as_string("res://car.glb.import")
-  for line in txt.split("\n"):
-    if line.begins_with("path="):
-      var path := line.substr(5).strip_edges().trim_prefix("\"").trim_suffix("\"")
-      return FileAccess.file_exists(path)
-  return false
-
-
 func _ready() -> void:
+  # straight up, with no shadows of its own
+  belly_light.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+  belly_light.visible = false
+  add_child(belly_light)
   tel.resize(TEL_COUNT)
-  # the .import file only exists once Godot has imported the model
-  if _model_imported():
-    glb_scene = load("res://car.glb") as PackedScene
   if OS.get_environment("SCENE") != "":
     scene_id = int(OS.get_environment("SCENE"))
   # simulator frame (X forward, Y left, Z up) into the Godot frame
@@ -174,16 +174,25 @@ func _ready() -> void:
   _connect()
 
 
+# one-box: the file read here is the file the physics core reads. Godot's
+# imported copy is never used, it can be stale or carry its own simpler
+# levels of detail
 func _load_glb() -> void:
-  if glb_scene != null:
-    glb_root = glb_scene.instantiate()
-    return
-  # not imported yet: read the file at run time instead
   var doc := GLTFDocument.new()
   var state := GLTFState.new()
   var path := ProjectSettings.globalize_path("res://car.glb")
-  if doc.append_from_file(path, state) == OK:
-    glb_root = doc.generate_scene(state)
+  if doc.append_from_file(path, state) != OK:
+    _fail("cannot read the car model " + path)
+    return
+  glb_root = doc.generate_scene(state)
+  Arm.use_model(glb_root)
+
+
+# a car that is only partly drawn must not drive
+func _fail(why: String) -> void:
+  push_error(why)
+  printerr(why)
+  get_tree().quit(1)
 
 
 func _connect() -> void:
@@ -213,7 +222,7 @@ func _process(dt: float) -> void:
   if st == StreamPeerTCP.STATUS_CONNECTED:
     connected = true
     if scene_kind == "":
-      hud.text = "Connected. The server is building the track, about 10 s..."
+      hud.text = "Connected. The server is building the track, about 15 s..."
     var n := tcp.get_available_bytes()
     if n > 0:
       var r := tcp.get_data(n)
@@ -231,6 +240,7 @@ func _process(dt: float) -> void:
     _connect()
     return
   _update_camera(dt)
+  _update_ground_view()
   _update_links()
   _update_driver(dt)
   _shot_hook()
@@ -248,6 +258,8 @@ func _drain() -> void:
     buf = buf.slice(4 + ln)
     if payload[0] == 0:
       _build_scene(payload.slice(1).get_string_from_utf8())
+    elif payload[0] == 2:
+      next_ground = payload.slice(1)
     else:
       latest_frame = payload
 
@@ -298,8 +310,9 @@ func _unhandled_key_input(ev: InputEvent) -> void:
     KEY_E: gear = mini(gear + 1, 5)
     KEY_Q: gear = maxi(gear - 1, -1)
     KEY_L:
-      if line_node != null:
-        line_node.visible = not line_node.visible
+      show_line = not show_line
+      if fine_material != null:
+        fine_material.set_shader_parameter("show_line", show_line)
 
 
 # ------------------------------------------------------------ scene
@@ -349,7 +362,11 @@ func _clear_scene() -> void:
   nodes.clear()
   links.clear()
   link_nodes.clear()
-  line_node = null
+  fine_material = null
+  ground_materials.clear()
+  # poses and frames of the old scene must not move the new one
+  snaps.clear()
+  latest_frame = PackedByteArray()
   rig_chassis = null
   rig_steer = null
   rig_head = null
@@ -360,11 +377,11 @@ func _clear_scene() -> void:
 
 
 func _glb_mesh(mesh_name: String) -> Mesh:
-  if glb_root == null:
-    return null
-  var n := glb_root.find_child(mesh_name, true, false)
-  if n is MeshInstance3D:
-    return (n as MeshInstance3D).mesh
+  if glb_root != null:
+    var n := glb_root.find_child(mesh_name, true, false)
+    if n is MeshInstance3D:
+      return (n as MeshInstance3D).mesh
+  _fail("the car model has no mesh " + mesh_name)
   return null
 
 
@@ -443,7 +460,9 @@ func _build_scene(js: String) -> void:
       var mi := MeshInstance3D.new()
       var c := CylinderMesh.new()
       c.height = 1.0
-      c.radial_segments = 8
+      # round enough that the drawn side stays within 0.3 mm of the circle
+      # the ground meets
+      c.radial_segments = 24
       c.top_radius = 1.0
       c.bottom_radius = 1.0
       mi.mesh = c
@@ -462,8 +481,11 @@ func _build_scene(js: String) -> void:
   if scene_kind == "car":
     car_info = d["car"]
     _build_driver()
-    _build_terrain(d["terrain"])
-    _build_track(d["track"])
+    if next_ground.is_empty():
+      _fail("a car scene arrived without its ground")
+      return
+    _build_ground(next_ground)
+    next_ground = PackedByteArray()
     # hide the tiny bearing parts unless close up
   _frame_toy()
 
@@ -475,113 +497,269 @@ func _frame_toy() -> void:
     3: orbit_dist = 0.9
 
 
-func _strip(pts: Array, half: float, y: float, c: Color) -> MeshInstance3D:
-  var st := SurfaceTool.new()
-  st.begin(Mesh.PRIMITIVE_TRIANGLES)
-  var n := pts.size()
-  for i in range(n):
-    var a: Array = pts[i]
-    var b: Array = pts[(i + 1) % n]
-    var p0 := Vector2(a[0], a[1])
-    var p1 := Vector2(b[0], b[1])
-    var prev: Array = pts[(i + n - 1) % n]
-    var nxt: Array = pts[(i + 2) % n]
-    var t0 := (p1 - Vector2(prev[0], prev[1])).normalized()
-    var t1 := (Vector2(nxt[0], nxt[1]) - p0).normalized()
-    var n0 := Vector2(-t0.y, t0.x) * half
-    var n1 := Vector2(-t1.y, t1.x) * half
-    var v := [p0 + n0, p0 - n0, p1 + n1, p1 - n1]
-    var zz := [float(a[2]), float(a[2]), float(b[2]), float(b[2])]
-    var q := [0, 2, 1, 1, 2, 3]
-    for k in q:
-      st.set_normal(Vector3.BACK)
-      st.add_vertex(Vector3(v[k].x, v[k].y, zz[k] + y))
-  var mi := MeshInstance3D.new()
-  mi.mesh = st.commit()
-  var m := _mat(c, 0.0, 0.9)
-  m.cull_mode = BaseMaterial3D.CULL_DISABLED
-  mi.material_override = m
-  return mi
+# one-box: the ground drawn is the ground simulated. The core sends its own
+# nodes (core/src/ground_wire.rs). Chunks far from the road hold only 4 m
+# cells and are drawn by moving one shared grid to the node heights; the
+# others come as finished meshes with the paint on their nodes, which also
+# sets the grip. Nothing is hidden or laid over anything else
+const GROUND_COMMON := """
+uniform vec3 tarmac : source_color = vec3(0.17, 0.17, 0.19);
+uniform vec3 shoulder : source_color = vec3(0.50, 0.49, 0.46);
+uniform vec3 verge : source_color = vec3(0.26, 0.42, 0.22);
+uniform vec3 wild_low : source_color = vec3(0.31, 0.39, 0.19);
+uniform vec3 wild_high : source_color = vec3(0.42, 0.36, 0.22);
+
+vec3 wild(float z) {
+  return mix(wild_low, wild_high,
+    clamp((z + 219.0) / 300.0, 0.0, 1.0) * 0.6);
+}
+
+// Ground that lies between the camera and the car is let through, so that
+// the car can be seen from below the ground and through a rise in it. The
+// rest is drawn as ever, from either side. This is only how it is drawn:
+// the ground the car stands on is the core's. The car is stood for here by
+// an ellipsoid round the body and one round each wheel, in its own frame
+uniform bool see_through = false;
+uniform mat4 into_car;
+uniform vec3 eye;
+uniform vec3 shape_at[5];
+uniform vec3 shape_size[5];
+varying vec3 spot;
+
+// 0 where nothing of the car is behind the point p, 1 where p hides it
+float hides_car(vec3 p) {
+  vec3 ray = p - eye;
+  float most = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec3 e = (eye - shape_at[i]) / shape_size[i];
+    vec3 d = ray / shape_size[i];
+    // where along the ray, 1 at p, it passes nearest the shape's middle
+    float t = -dot(e, d) / dot(d, d);
+    float behind = (t - 1.0) * length(ray);
+    float off = length(e + d * t);
+    most = max(most, smoothstep(0.0, 0.1, behind)
+      * (1.0 - smoothstep(1.0, 1.12, off)));
+  }
+  return most;
+}
+
+// whole pixels are left out in a fixed pattern, so that the ground stays an
+// ordinary solid surface where nothing is let through
+const int PATTERN[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7,
+  13, 5 };
+
+bool left_out(float much, vec2 pixel) {
+  ivec2 at = ivec2(mod(pixel, 4.0));
+  return much > (float(PATTERN[at.y * 4 + at.x]) + 0.5) / 16.0;
+}
+"""
+
+const COARSE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D heights : filter_nearest, repeat_disable;
+uniform vec2 corner;
+uniform float cell;
+uniform vec2 nodes;
+instance uniform vec2 chunk;
+varying float height;
+%s
+float node(ivec2 at) {
+  return texelFetch(heights, clamp(at, ivec2(0), ivec2(nodes) - 1), 0).r;
+}
+
+void vertex() {
+  ivec2 n = clamp(ivec2(VERTEX.xy + chunk + 0.5), ivec2(0),
+    ivec2(nodes) - 1);
+  float z = node(n);
+  VERTEX = vec3(corner + vec2(n) * cell, z);
+  NORMAL = normalize(vec3(
+    node(n - ivec2(1, 0)) - node(n + ivec2(1, 0)),
+    node(n - ivec2(0, 1)) - node(n + ivec2(0, 1)),
+    2.0 * cell));
+  height = z;
+  spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+  if (see_through && !IN_SHADOW_PASS && left_out(
+      hides_car((into_car * vec4(spot, 1.0)).xyz), FRAGCOORD.xy)) {
+    discard;
+  }
+  ALBEDO = wild(height);
+  ROUGHNESS = 0.95;
+}
+"""
+
+const FINE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float road_half;
+uniform float shoulder_width;
+uniform float verge_width;
+uniform bool show_line = false;
+uniform vec3 paint : source_color = vec3(0.85, 0.85, 0.85);
+uniform vec3 guide : source_color = vec3(1.0, 0.85, 0.1);
+varying float height;
+%s
+void vertex() {
+  height = VERTEX.z;
+  spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// 1 where v is below edge, blended over one pixel. The blend is never wider
+// than half a metre, so that a far pixel cannot pull in a zone from afar
+float below(float v, float edge) {
+  float w = clamp(fwidth(v), 0.0001, 0.5);
+  return 1.0 - smoothstep(edge - 0.5 * w, edge + 0.5 * w, v);
+}
+
+void fragment() {
+  if (see_through && !IN_SHADOW_PASS && left_out(
+      hides_car((into_car * vec4(spot, 1.0)).xyz), FRAGCOORD.xy)) {
+    discard;
+  }
+  float away = UV.x;
+  float out_by = away - road_half;
+  vec3 col = wild(height);
+  col = mix(col, verge, below(out_by, verge_width));
+  col = mix(col, shoulder, below(out_by, shoulder_width));
+  col = mix(col, tarmac, below(out_by, 0.0));
+  // damp and dusty patches hold less and look darker or paler
+  col *= clamp(1.0 + 2.5 * (UV2.y - 1.0), 0.55, 1.2);
+  // the signed distances are only trusted close to the road
+  if (away < 1.0) {
+    col = mix(col, paint, below(abs(UV.y), 0.12));
+  }
+  if (show_line && away < road_half) {
+    col = mix(col, guide, below(abs(UV2.x), 0.10));
+  }
+  ALBEDO = col;
+  ROUGHNESS = 0.95;
+}
+"""
 
 
-func _build_terrain(t: Dictionary) -> void:
-  var nx: int = t["nx"]
-  var ny: int = t["ny"]
-  var x0: float = t["x0"]
-  var y0: float = t["y0"]
-  var step: float = t["step"]
-  var hs: Array = t["h"]
-  var drop := 0.25
-  var n := nx * ny
+func _shader_material(code: String) -> ShaderMaterial:
+  var shader := Shader.new()
+  shader.code = code % GROUND_COMMON
+  var m := ShaderMaterial.new()
+  m.shader = shader
+  return m
+
+
+# one grid of n by n cells at integer places, split like the physics ground
+func _grid_mesh(n: int) -> ArrayMesh:
   var verts := PackedVector3Array()
-  var norms := PackedVector3Array()
-  var cols := PackedColorArray()
-  verts.resize(n)
-  norms.resize(n)
-  cols.resize(n)
-  var low := Color(0.26, 0.42, 0.22)
-  var high := Color(0.42, 0.36, 0.22)
-  for j in range(ny):
-    for i in range(nx):
-      var h: float = hs[j * nx + i] * 0.1 - drop
-      verts[j * nx + i] = Vector3(x0 + i * step, y0 + j * step, h)
-      cols[j * nx + i] = low.lerp(
-        high, clampf((h + 219.0) / 300.0, 0.0, 1.0) * 0.6)
-  for j in range(ny):
-    for i in range(nx):
-      var il := maxi(i - 1, 0)
-      var ir := mini(i + 1, nx - 1)
-      var jd := maxi(j - 1, 0)
-      var ju := mini(j + 1, ny - 1)
-      var dzx: float = (verts[j * nx + ir].z - verts[j * nx + il].z) \
-        / ((ir - il) * step)
-      var dzy: float = (verts[ju * nx + i].z - verts[jd * nx + i].z) \
-        / ((ju - jd) * step)
-      norms[j * nx + i] = Vector3(-dzx, -dzy, 1.0).normalized()
+  verts.resize((n + 1) * (n + 1))
+  for j in range(n + 1):
+    for i in range(n + 1):
+      verts[j * (n + 1) + i] = Vector3(i, j, 0)
   var idx := PackedInt32Array()
-  idx.resize((nx - 1) * (ny - 1) * 6)
+  idx.resize(n * n * 6)
   var k := 0
-  for j in range(ny - 1):
-    for i in range(nx - 1):
-      var p00 := j * nx + i
+  for j in range(n):
+    for i in range(n):
+      var p00 := j * (n + 1) + i
       var p10 := p00 + 1
-      var p01 := p00 + nx
+      var p01 := p00 + n + 1
       var p11 := p01 + 1
       # clockwise seen from above, the front face in Godot
-      idx[k] = p01
-      idx[k + 1] = p11
-      idx[k + 2] = p00
-      idx[k + 3] = p00
-      idx[k + 4] = p11
-      idx[k + 5] = p10
-      k += 6
+      for p in [p01, p11, p00, p00, p11, p10]:
+        idx[k] = p
+        k += 1
   var arrays := []
   arrays.resize(Mesh.ARRAY_MAX)
   arrays[Mesh.ARRAY_VERTEX] = verts
-  arrays[Mesh.ARRAY_NORMAL] = norms
-  arrays[Mesh.ARRAY_COLOR] = cols
   arrays[Mesh.ARRAY_INDEX] = idx
   var mesh := ArrayMesh.new()
   mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-  var mi := MeshInstance3D.new()
-  mi.mesh = mesh
-  var m := StandardMaterial3D.new()
-  m.vertex_color_use_as_albedo = true
-  m.roughness = 1.0
-  mi.material_override = m
-  sim_root.add_child(mi)
+  return mesh
 
 
-func _build_track(t: Dictionary) -> void:
-  var centre: Array = t["centre"]
-  var w: float = t["width"]
-  sim_root.add_child(_strip(centre, w * 0.5 + 1.0, 0.004,
-    Color(0.5, 0.5, 0.5)))
-  sim_root.add_child(_strip(centre, w * 0.5, 0.01, Color(0.17, 0.17, 0.19)))
-  sim_root.add_child(_strip(centre, 0.12, 0.02, Color(0.85, 0.85, 0.85)))
-  line_node = _strip(t["line"], 0.1, 0.03, Color(1.0, 0.85, 0.1))
-  line_node.visible = false
-  sim_root.add_child(line_node)
+func _build_ground(data: PackedByteArray) -> void:
+  var nx := data.decode_u32(0)
+  var ny := data.decode_u32(4)
+  var x0 := data.decode_float(8)
+  var y0 := data.decode_float(12)
+  var cell := data.decode_float(16)
+  var road := data.decode_float(20)
+  var shoulder_w := data.decode_float(24)
+  var verge_w := data.decode_float(28)
+  var chunk := data.decode_u32(32)
+  var at := 36
+  var h_bytes := data.slice(at, at + 4 * nx * ny)
+  at += 4 * nx * ny
+  var heights := ImageTexture.create_from_image(Image.create_from_data(
+    nx, ny, false, Image.FORMAT_RF, h_bytes))
+  var kx := (nx - 1 + chunk - 1) / chunk
+  var ky := (ny - 1 + chunk - 1) / chunk
+  # for each chunk: lowest node, highest node, 1 if it comes as a mesh
+  var spans := data.slice(at, at + 12 * kx * ky).to_float32_array()
+  at += 12 * kx * ky
+
+  var coarse := _shader_material(COARSE_SHADER)
+  ground_materials.append(coarse)
+  coarse.set_shader_parameter("heights", heights)
+  coarse.set_shader_parameter("corner", Vector2(x0, y0))
+  coarse.set_shader_parameter("cell", cell)
+  coarse.set_shader_parameter("nodes", Vector2(nx, ny))
+  var grid := _grid_mesh(chunk)
+  for q in range(ky):
+    for p in range(kx):
+      var k := q * kx + p
+      if spans[3 * k + 2] > 0.5:
+        continue
+      var mi := MeshInstance3D.new()
+      mi.mesh = grid
+      mi.material_override = coarse
+      mi.set_instance_shader_parameter("chunk",
+        Vector2(p * chunk, q * chunk))
+      # the shader moves the grid, so say where it ends up
+      var lo: float = spans[3 * k]
+      var hi: float = spans[3 * k + 1]
+      mi.custom_aabb = AABB(
+        Vector3(x0 + p * chunk * cell, y0 + q * chunk * cell, lo),
+        Vector3(chunk * cell, chunk * cell, hi - lo + 0.1))
+      sim_root.add_child(mi)
+
+  fine_material = _shader_material(FINE_SHADER)
+  ground_materials.append(fine_material)
+  fine_material.set_shader_parameter("road_half", 0.5 * road)
+  fine_material.set_shader_parameter("shoulder_width", shoulder_w)
+  fine_material.set_shader_parameter("verge_width", verge_w)
+  fine_material.set_shader_parameter("show_line", show_line)
+  var parts := data.decode_u32(at)
+  at += 4
+  for _part in range(parts):
+    var nv := data.decode_u32(at)
+    var ni := data.decode_u32(at + 4)
+    at += 8
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = data.slice(
+      at, at + 12 * nv).to_vector3_array()
+    at += 12 * nv
+    arrays[Mesh.ARRAY_NORMAL] = data.slice(
+      at, at + 12 * nv).to_vector3_array()
+    at += 12 * nv
+    arrays[Mesh.ARRAY_TEX_UV] = data.slice(
+      at, at + 8 * nv).to_vector2_array()
+    at += 8 * nv
+    arrays[Mesh.ARRAY_TEX_UV2] = data.slice(
+      at, at + 8 * nv).to_vector2_array()
+    at += 8 * nv
+    arrays[Mesh.ARRAY_INDEX] = data.slice(at, at + 4 * ni).to_int32_array()
+    at += 4 * ni
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var mi := MeshInstance3D.new()
+    mi.mesh = mesh
+    mi.material_override = fine_material
+    sim_root.add_child(mi)
+  if at != data.size():
+    _fail("the ground message does not add up: %d of %d bytes" % [
+      at, data.size()])
 
 
 # ------------------------------------------------------------ frames
@@ -654,8 +832,9 @@ func _build_driver() -> void:
   var white := _mat(Color(0.9, 0.9, 0.88), 0.0, 0.7)
   steer_unwrapped = 0.0
   steer_prev = 0.0
-  hand_disp = [0.0, 0.0]
-  hand_shift = [0.0, 0.0]
+  for h in range(2):
+    hand_state[h] = {"shift": 0.0, "disp": 0.0, "resting": true,
+                     "blend": 1.0}
   head_yaw = 0.0
   head_pitch = 0.0
   head_roll = 0.0
@@ -673,11 +852,29 @@ func _build_driver() -> void:
   rig_chest = _mesh_node("driver_torso")
   rig_torso.add_child(rig_chest)
   rig_chassis.add_child(rig_torso)
+  # the legs do not lean with the torso
+  var legs := _pivot_with("driver_legs")
   for side in range(2):
     var parts: Array = []
-    for k in range(4):
+    for k in range(6):
       var mi := MeshInstance3D.new()
-      if k < 2:
+      if k == 4:
+        var ball := SphereMesh.new()
+        ball.radius = 1.0
+        ball.height = 2.0
+        ball.radial_segments = 24
+        ball.rings = 12
+        mi.mesh = ball
+        mi.material_override = white
+      elif k == 5:
+        var tube := CylinderMesh.new()
+        tube.height = 1.0
+        tube.top_radius = 1.0
+        tube.bottom_radius = 1.0
+        tube.radial_segments = 24
+        mi.mesh = tube
+        mi.material_override = white
+      elif k < 2:
         # tapered sleeve: thick at the start, thinner towards the far end
         var c := CylinderMesh.new()
         c.height = 1.0
@@ -721,25 +918,6 @@ func _place_seg(mi: MeshInstance3D, a: Vector3, b: Vector3, r: float) -> void:
   mi.transform = Transform3D(bs, (a + b) * 0.5)
 
 
-## Two bone inverse kinematics: elbow for a shoulder and a hand target
-func _elbow(sh: Vector3, hand: Vector3, sy: float,
-           fore: float = ARM_FORE, rest: float = 0.0) -> Vector3:
-  var d := hand - sh
-  var dl := clampf(d.length(), absf(ARM_UP - fore) + 0.01,
-                   ARM_UP + fore - 0.005)
-  var dir := d.normalized()
-  var a := (ARM_UP * ARM_UP - fore * fore + dl * dl) / (2.0 * dl)
-  var hgt := sqrt(maxf(ARM_UP * ARM_UP - a * a, 0.0))
-  var pole := Vector3(-0.2, sy * 0.7, -0.5)
-  # a resting arm on the lever puts the elbow nearly straight up, which
-  # keeps the forearm clear of the cockpit wall, the leg and the wheel
-  var up := (Vector3(0, 0, 1) - dir * dir.z).normalized()
-  var rest_pole := up * cos(REST_ELBOW) + dir.cross(up) * sin(REST_ELBOW)
-  pole -= dir * pole.dot(dir)
-  pole = pole.normalized().lerp(rest_pole, rest)
-  return sh + dir * a + pole.normalized() * hgt
-
-
 func _update_driver(dt: float) -> void:
   if rig_chassis == null or not is_instance_valid(rig_chassis) \
       or scene_kind != "car":
@@ -753,9 +931,8 @@ func _update_driver(dt: float) -> void:
   steer_unwrapped += wrapf(raw - steer_prev, -PI, PI)
   steer_prev = raw
   var th := steer_unwrapped
-  var tilt := Basis(Vector3.UP, deg_to_rad(STEER_TILT))
-  rig_steer.transform = Transform3D(tilt * Basis(Vector3.BACK, th),
-                                    STEER_POS)
+  rig_steer.transform = Transform3D(
+      Arm.steer_tilt * Basis(Vector3.BACK, th), Arm.steer_pos)
   # inertia of the body: lateral and longitudinal acceleration
   var k6 := minf(1.0, 6.0 * dt)
   var pos := rig_chassis.transform.origin
@@ -772,8 +949,7 @@ func _update_driver(dt: float) -> void:
   # torso: leans out of corners, rocks under braking, breathes
   var t_roll := a_lat * 0.0045
   var t_pitch := -a_lon * 0.0030
-  var tb := Basis(Vector3.UP, t_pitch) * Basis(Vector3.RIGHT, t_roll)
-  rig_torso.transform = Transform3D(tb, HIP)
+  rig_torso.transform = Arm.torso(t_roll, t_pitch)
   var breath := 1.0 + 0.006 * sin(rig_time * 1.7)
   rig_chest.transform = Transform3D(
       Basis.from_scale(Vector3(1.0, 1.0, breath)), Vector3.ZERO)
@@ -785,35 +961,27 @@ func _update_driver(dt: float) -> void:
   var hb := Basis(Vector3.BACK, head_yaw) * Basis(Vector3.UP, head_pitch) \
       * Basis(Vector3.RIGHT, head_roll)
   rig_head.transform = rig_torso.transform * Transform3D(
-      hb, HEAD_PIVOT - HIP)
+      hb, Arm.head_pivot - Arm.hip)
   # gear lever follows the gear; a gear change sends the right hand to it
   var g := int(tel[2]) if tel.size() > 2 else 1
   if g != last_gear:
     last_gear = g
     shift_t = 0.0
-  # dog-leg gate, seen from the driver: R-2-4 on the forward row and
-  # 1-3-5 on the back row, neutral in the middle column. Vector2 is
-  # (pitch about Y, roll about X); forward row has positive pitch and the
-  # left column negative roll. Index is gear + 1, so reverse comes first
-  var gate := [Vector2(0.27, -0.09), Vector2(0.0, 0.0),
-               Vector2(-0.27, -0.09), Vector2(0.27, 0.0),
-               Vector2(-0.27, 0.0), Vector2(0.27, 0.09),
-               Vector2(-0.27, 0.09)]
   var gi := clampi(g + 1, 0, 6)
-  var want: Vector2 = gate[gi]
-  # the lever only moves once the hand is on it
-  var w := 0.0
+  var want: Vector2 = Arm.GATE[gi]
+  # the lever only moves once the hand has had time to reach it
+  var shifting := false
   if shift_t >= 0.0:
     shift_t += dt
     var u := shift_t / SHIFT_TIME
     if u >= 1.0:
       shift_t = -1.0
     else:
-      w = smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.70, 1.0, u))
+      shifting = u < 0.75
       if u < 0.40:
         want = Vector2(lever_pitch, lever_roll)
   if OS.get_environment("SHIFTDEMO") != "":
-    w = 1.0
+    shifting = true
   # the lever travels out of its row to the neutral line, across to the
   # column of the new gear, then into the row
   var across := absf(lever_roll - want.y) > 0.01
@@ -823,53 +991,47 @@ func _update_driver(dt: float) -> void:
       lever_roll = move_toward(lever_roll, want.y, 2.0 * dt)
   else:
     lever_pitch = move_toward(lever_pitch, want.x, 3.0 * dt)
-  var lb := Basis(Vector3.UP, lever_pitch) * Basis(Vector3.RIGHT, lever_roll)
-  rig_lever.transform = Transform3D(lb, LEVER_BASE)
-  var knob := rig_lever.transform * Vector3(0, 0, LEVER_LEN)
-  var lever_dir := (lb * Vector3(0, 0, 1)).normalized()
+  rig_lever.transform = Transform3D(
+      Arm.lever_basis(lever_pitch, lever_roll), Arm.lever_base)
+  var held := Arm.lever_hand(lever_pitch, lever_roll)
   # hands stay on the rim; past a limit a hand lets go and regrips
   for h in range(2):
     var sy := 1.0 if h == 0 else -1.0
-    var gg := th - hand_shift[h]
-    if gg > HAND_LIMIT:
-      hand_shift[h] += 2.0 * HAND_LIMIT
-      gg = th - hand_shift[h]
-    elif gg < -HAND_LIMIT:
-      hand_shift[h] -= 2.0 * HAND_LIMIT
-      gg = th - hand_shift[h]
-    hand_disp[h] = move_toward(hand_disp[h], gg, 14.0 * dt)
-    var ang := sy * PI * 0.5 + hand_disp[h]
-    var hand := STEER_POS + tilt * (
-        STEER_R * Vector3(cos(ang), sin(ang), 0.0))
-    var tan_ := (tilt * Vector3(-sin(ang), cos(ang), 0.0)).normalized()
+    var grip := Arm.rim_hand(sy, Arm.step_grip(hand_state[h], th, dt))
     # like Senna in 1990, the right hand rests on the lever beside the
     # knee while the wheel is near straight, and goes back to the rim
     # in the corners; a gear change takes it there at any angle
-    var wl := 0.0
     if h == 1:
-      wl = maxf(w, 1.0 - smoothstep(0.3, 0.8, absf(th)))
-    if wl > 0.0:
-      hand = hand.lerp(knob, wl)
-      tan_ = tan_.lerp(lever_dir, wl).normalized()
-    var sh: Vector3 = rig_torso.transform * (
-        Vector3(SHOULDER.x, sy * SHOULDER.y, SHOULDER.z) - HIP)
-    # the forearm aims at the wrist, which sits inside the glove cuff on
-    # the cuff axis, so sleeve and gauntlet meet without a kink
-    var zc0 := sh - hand
-    zc0 = (zc0 - tan_ * zc0.dot(tan_)).normalized()
-    var elbow := _elbow(sh, hand + zc0 * WRIST_LEN, sy,
-                        ARM_FORE - WRIST_LEN, 1.0 if h == 1 else 0.0)
-    var parts: Array = rig_arm[h]
-    var wr := elbow - hand
-    wr -= tan_ * wr.dot(tan_)
-    var zc := wr.normalized()
+      var wl := Arm.step_lever_hand(hand_state[h], th, shifting, dt)
+      if wl > 0.0:
+        grip = Arm.reach(grip, held, wl)
+    var hand: Vector3 = grip[0]
+    var tan_: Vector3 = grip[1]
+    var rest := Arm.shoulder_on(rig_torso.transform, sy)
+    var arm := Arm.solve(rest, hand, tan_, sy)
+    if not arm["reached"]:
+      push_error("the driver cannot reach with arm %d" % h)
+    var sh: Vector3 = arm["shoulder"]
+    var elbow: Vector3 = arm["elbow"]
+    var zc: Vector3 = arm["cuff"]
     var yc := zc.cross(tan_)
-    var wrist := hand + zc * WRIST_LEN
+    var parts: Array = rig_arm[h]
     _place_seg(parts[0], sh, elbow, 0.040)
-    _place_seg(parts[1], elbow, wrist, 0.033)
+    _place_seg(parts[1], elbow, arm["wrist"], 0.033)
     parts[2].transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.041),
                                      elbow)
     parts[3].transform = Transform3D(Basis(tan_, yc, zc), hand)
+    # the torso's shoulder goes with the joint: a ball where it is now, and
+    # a tube from where the torso mesh has its own, so no gap can open
+    var ball := rig_torso.transform.basis * Vector3(
+        SHOULDER_BALL.x, sy * SHOULDER_BALL.y, SHOULDER_BALL.z)
+    var from := rest + ball
+    var to: Vector3 = sh + ball
+    parts[4].transform = Transform3D(
+        Basis.from_scale(Vector3.ONE * SHOULDER_BALL_R), to)
+    parts[5].visible = from.distance_to(to) > 1.0e-4
+    if parts[5].visible:
+      _place_seg(parts[5], from, to, SHOULDER_BALL_R)
 
 
 func _update_links() -> void:
@@ -880,15 +1042,8 @@ func _update_links() -> void:
     var pa := a.transform * _v3(l["la"])
     var pb := b.transform * _v3(l["lb"])
     var len := pa.distance_to(pb)
-    var r := 0.012
-    if l["t"] == "spring":
-      r = 0.03
-    elif l["t"] == "damper":
-      r = 0.02
-    elif l["t"] == "shaft":
-      r = 0.018
-    elif l["t"] == "pot":
-      r = 0.034
+    # the core says how thick: ground contact uses the same number
+    var r := float(l["r"])
     # a link may cover only the first fraction f of the way from a to b
     var f := float(l.get("f", 1.0))
     if l["t"] == "pot":
@@ -903,7 +1058,8 @@ func _unhandled_input(ev: InputEvent) -> void:
     var m := ev as InputEventMouseMotion
     if m.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
       look_yaw -= m.relative.x * 0.005
-      look_pitch = clampf(look_pitch + m.relative.y * 0.005, 0.03, 1.45)
+      look_pitch = clampf(look_pitch + m.relative.y * 0.005, LOOK_LOWEST,
+                          LOOK_HIGHEST)
   elif ev is InputEventMouseButton and ev.pressed:
     var b := ev as InputEventMouseButton
     if b.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -962,10 +1118,15 @@ func _update_camera(dt: float) -> void:
     var oy := cam_yaw + look_yaw
     var ob := Vector3(cos(oy), sin(oy), 0.0)
     var want := target - ob * (look_dist * cos(look_pitch))
-    want.z = cam_z + 0.5 + look_dist * sin(look_pitch)
+    var sink := smoothstep(0.0, 1.0, clampf(
+        (LOOK_LEVEL - look_pitch) / LOOK_SINK, 0.0, 1.0))
+    var middle := cam_z + 0.5 - 0.9 * sink
+    belly_light.visible = sink > 0.0
+    belly_light.light_energy = BELLY_LIGHT * sink
+    want.z = middle + look_dist * sin(look_pitch)
     cam_pos = want
     var gp := sim_root.transform * cam_pos
-    var gt := sim_root.transform * Vector3(target.x, target.y, cam_z + 0.5)
+    var gt := sim_root.transform * Vector3(target.x, target.y, middle)
     cam.global_position = gp
     cam.look_at(gt, Vector3.UP)
   else:
@@ -981,6 +1142,26 @@ func _update_camera(dt: float) -> void:
     var pos := tgt + Vector3(cos(orbit), sin(orbit), 0.6) * orbit_dist
     cam.global_position = sim_root.transform * pos
     cam.look_at(sim_root.transform * tgt, Vector3.UP)
+
+
+## Tell the ground where the camera and the car are, so that it can make
+## way between them
+func _update_ground_view() -> void:
+  if scene_kind != "car" or rig_chassis == null:
+    return
+  var at := PackedVector3Array([BODY_AT])
+  var size := PackedVector3Array([BODY_SIZE])
+  var into_chassis := rig_chassis.transform.affine_inverse()
+  for k in car_info["wheels"]:
+    at.append(into_chassis * nodes[int(k)].transform.origin)
+    size.append(WHEEL_SIZE)
+  var into_car := rig_chassis.global_transform.affine_inverse()
+  for m in ground_materials:
+    m.set_shader_parameter("see_through", true)
+    m.set_shader_parameter("into_car", into_car)
+    m.set_shader_parameter("eye", into_car * cam.global_position)
+    m.set_shader_parameter("shape_at", at)
+    m.set_shader_parameter("shape_size", size)
 
 
 func _update_hud() -> void:

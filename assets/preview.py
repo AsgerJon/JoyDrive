@@ -1,6 +1,9 @@
 """
-Render the car from several angles into /tmp/views for design iteration.
-Usage: python3 assets/preview.py [view ...]   (default: all views)
+Render the car from several angles into tmp/views for design iteration.
+Usage: blender -b --factory-startup -P assets/preview.py -- [view ...]
+(default: all views). Springs, rear radius arms, rear strut tubes and half
+shafts are stand-ins. The driver's arms, the front tie rods, the anti roll
+bar links and the drive line are not drawn.
 """
 from __future__ import annotations
 
@@ -13,7 +16,8 @@ import make_car  # noqa: E402  (imports bpy first)
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
-OUTDIR = "/tmp/views"
+OUTDIR = os.path.join(os.path.dirname(os.path.dirname(
+  os.path.abspath(__file__))), "tmp", "views")
 # name: (camera location, look-at point, focal length)
 VIEWS = {
   "front34": ((4.6, -3.6, 1.5), (0.4, 0.0, 0.05), 42),
@@ -57,14 +61,16 @@ def place(wf, wr) -> None:
     sy = 1.0 if name.endswith("L") else -1.0
     d.location = (x, sy * 0.65, z)
     d.rotation_euler = (-math.pi / 2, 0, 0)
-    r = make_car.CORNER_MESHES["rotor_L" if sy > 0 else "rotor_R"].copy()
-    r.data = make_car.CORNER_MESHES["rotor_L" if sy > 0 else "rotor_R"].data
-    bpy.context.collection.objects.link(r)
-    r.location = d.location
-    r.rotation_euler = d.rotation_euler
+    for part in ("rotor_", "spinner_"):
+      one = make_car.CORNER_MESHES[part + ("L" if sy > 0 else "R")]
+      r = one.copy()
+      r.data = one.data
+      bpy.context.collection.objects.link(r)
+      r.location = d.location
+      r.rotation_euler = d.rotation_euler
   wf.hide_render = wr.hide_render = True
   place_corners()
-  for nm in ("rotor_L", "rotor_R"):
+  for nm in ("rotor_L", "rotor_R", "spinner_L", "spinner_R"):
     make_car.CORNER_MESHES[nm].hide_render = True
 
 
@@ -94,7 +100,7 @@ def place_corners() -> None:
       for a_, b_ in (("r_i", "r_o"),):
         make_car.create_tube_between(P[a_] - zv, P[b_] - zv, 0.012, rodm)
       dn = (P["ub"] - P["t_top"]).normalized()
-      make_car.create_tube_between(P["t_top"] - zv, P["ub"] + dn * 0.08 - zv,
+      make_car.create_tube_between(P["t_top"] - zv, P["ub"] - dn * 0.03 - zv,
                                    0.016, rodm)
     org_ = make_car.mat("spring_o", (0.95, 0.55, 0.1), 0.6, 0.3)
     make_car.create_tube_between(sa - zv, P["sb"] - zv, 0.03, org_)
@@ -149,9 +155,13 @@ def main() -> None:
     for o in bpy.data.objects:
       if o.data is wf.data or o.data is wr.data:
         o.hide_render = hide or o in (wf, wr)
+      elif o.name.startswith("spinner_"):
+        # the two originals have no place on the car, only their copies
+        o.hide_render = hide or o.name in ("spinner_L", "spinner_R")
     sc.render.filepath = f"{OUTDIR}/{n}.png"
     bpy.ops.render.render(write_still=True)
     print("rendered", n)
 
 
-main()
+if __name__ == "__main__":
+  main()
