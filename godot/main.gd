@@ -3,12 +3,22 @@ extends Node3D
 ##
 ## Keys: 1 Auto, 2 Assist, 3 Manual, F1..F4 scenes (car, jenga, balls,
 ## dice), R reset, Space action (wrecking ball / shake cup), L racing
-## line, W/S throttle and brake, A/D steer, C clutch (Manual), E/Q gear.
+## line, W/S throttle and brake, A/D steer, C clutch (Manual), E/Q gear,
+## H handbrake. On the new car N and B step the camera through its parts,
+## . and , through the pieces of one, a click picks the piece under the
+## mouse and V goes back to the whole car.
 
 const HOST := "127.0.0.1"
 const PORT := 7878
 const BODY_BYTES := 29
-const TEL_COUNT := 24
+const TEL_COUNT := 44
+# where the new car's works figures start in the telemetry, and the places
+# of those this script reads by name (naked::works in the core)
+const WORKS := 24
+const W_CLUTCH_PEDAL := 0
+const W_ACROSS := 4
+const W_ALONG := 5
+const W_HAND := 12
 
 var tcp := StreamPeerTCP.new()
 var buf := PackedByteArray()
@@ -90,6 +100,50 @@ var hud := Label.new()
 # screen whenever the photo tarmac is, so screenshots carry it too
 var tarmac_credit := Label.new()
 var glb_root: Node = null
+# the new car: its model, the parts that point from one body to another and
+# the ones the driver's controls move. See core/src/naked.rs
+var naked_root: Node = null
+var naked_rig: Dictionary = {}
+var aimed: Array[Dictionary] = []
+# the parts the controls move, by node name
+var controlled := {}
+# the parts of the clutch and the gearbox that their mechanisms move
+var worked: Array[Dictionary] = []
+# the gear lever's turns across and along the gate, radians
+var gate_at := Vector2.ZERO
+# from the car's frame as drawn into the chassis body's
+var chassis_into := Transform3D.IDENTITY
+# how far the right foot has gone over from the throttle to the brake
+var on_brake := 0.0
+# the driver's right hand: what it is on (wheel, gear or handbrake), where
+# it came from and how far it has got there
+var hand_on := "wheel"
+var hand_from := Transform3D.IDENTITY
+var hand_now := Transform3D.IDENTITY
+var hand_there := 1.0
+# seconds left of a gear change, which takes the hand to the knob
+# test hook: holds the hand on one thing
+var hand_forced := ""
+# how often a limb could not reach what it was after
+var short_reaches := 0
+var handbrake := 0.0
+# the camera's choice among the new car's parts: parts_list in browsing
+# order; focus is -1 for the whole car, and piece -1 for a whole part
+var drawn_parts := {}
+var parts_list: Array[String] = []
+var part_pieces := {}
+var focus := -1
+var focus_piece := -1
+var focus_dist := 1.0
+var focus_shade: MeshInstance3D = null
+var focus_shown := 0.0
+var press_at := Vector2.INF
+# what the ground makes way for round the car, set for the car shown
+var body_at := BODY_AT
+var body_size := BODY_SIZE
+var wheel_size := WHEEL_SIZE
+# firings of the engine in two turns of the crank, for its sound
+var firings := 8
 
 var tel := PackedFloat32Array()
 var scene_id := 0
@@ -259,7 +313,10 @@ func _process(dt: float) -> void:
   _update_camera(dt)
   _update_ground_view()
   _update_links()
+  _update_naked(dt)
+  _update_focus_shade(dt)
   _update_driver(dt)
+  _focus_hook()
   _shot_hook()
   _engine_sound()
   if connected and scene_kind == "car":
@@ -295,6 +352,8 @@ func _physics_process(_dt: float) -> void:
   throttle = move_toward(throttle, 1.0 if up else 0.0, 0.08)
   brake = move_toward(brake, 1.0 if dn else 0.0, 0.12)
   clutch = 1.0 if Input.is_key_pressed(KEY_C) else 0.0
+  handbrake = move_toward(handbrake,
+    1.0 if Input.is_key_pressed(KEY_H) else 0.0, 0.06)
   var pkt := PackedByteArray()
   pkt.resize(24)
   pkt.encode_u8(0, pending_cmd)
@@ -305,7 +364,7 @@ func _physics_process(_dt: float) -> void:
   pkt.encode_float(8, brake)
   pkt.encode_float(12, steer)
   pkt.encode_float(16, clutch)
-  pkt.encode_float(20, 0.0)
+  pkt.encode_float(20, handbrake)
   pending_cmd = 0
   tcp.put_data(pkt)
 
@@ -393,6 +452,23 @@ func _clear_scene() -> void:
   rig_chest = null
   rig_lever = null
   rig_arm.clear()
+  aimed.clear()
+  controlled.clear()
+  gate_at = Vector2.ZERO
+  on_brake = 0.0
+  hand_on = "wheel"
+  hand_from = Transform3D.IDENTITY
+  hand_now = Transform3D.IDENTITY
+  hand_there = 1.0
+  worked.clear()
+  short_reaches = 0
+  drawn_parts.clear()
+  parts_list.clear()
+  part_pieces.clear()
+  focus = -1
+  focus_piece = -1
+  focus_shade = null
+  press_at = Vector2.INF
 
 
 func _glb_mesh(mesh_name: String) -> Mesh:
@@ -499,7 +575,15 @@ func _build_scene(js: String) -> void:
       link_nodes.append(mi)
   if scene_kind == "car":
     car_info = d["car"]
-    _build_driver()
+    body_at = BODY_AT
+    body_size = BODY_SIZE
+    wheel_size = WHEEL_SIZE
+    firings = 8
+    if _naked():
+      if not _build_naked():
+        return
+    else:
+      _build_driver()
     if next_ground.is_empty():
       _fail("a car scene arrived without its ground")
       return
@@ -507,6 +591,797 @@ func _build_scene(js: String) -> void:
     next_ground = PackedByteArray()
     # hide the tiny bearing parts unless close up
   _frame_toy()
+
+
+func _naked() -> bool:
+  return str(car_info.get("model", "")) == "naked"
+
+
+# the new car's file is Y up: this turns a point of it into the car's frame,
+# (x, y, z) = (X, -Z, Y)
+const FILE_TO_CAR := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1),
+  Vector3(0, -1, 0))
+
+
+# one-box: the file read here is the file the physics core reads, and the
+# core refuses to start if any mesh of it has no body to ride on
+func _build_naked() -> bool:
+  if naked_root == null:
+    var doc := GLTFDocument.new()
+    var state := GLTFState.new()
+    var path := ProjectSettings.globalize_path("res://naked/car_lhd.glb")
+    if doc.append_from_file(path, state) != OK:
+      _fail("cannot read the car model " + path)
+      return false
+    naked_root = doc.generate_scene(state)
+  # each body's place in the car's frame as the car was put together
+  var rest := {}
+  for r in car_info["rests"]:
+    rest[int(r["body"])] = Transform3D(_q(r["q"]), _v3(r["p"]))
+  var rig = JSON.parse_string(
+    FileAccess.get_file_as_string("res://naked/car_lhd_rig.json"))
+  if rig == null:
+    _fail("cannot read the new car's rig")
+    return false
+  naked_rig = rig
+  var drawn := 0
+  # the room the frame takes, in the car's frame: what the ground makes way for
+  var frame_room := AABB()
+  for part in car_info["parts"]:
+    var found := naked_root.find_child(str(part["node"]), true, false)
+    if not found is MeshInstance3D:
+      _fail("the car model has no mesh " + str(part["node"]))
+      return false
+    # where the file puts the mesh, in the car's frame
+    var xf: Transform3D = (found as Node3D).transform
+    var up := found.get_parent()
+    while up is Node3D:
+      xf = (up as Node3D).transform * xf
+      up = up.get_parent()
+    var in_car := Transform3D(FILE_TO_CAR, Vector3.ZERO) * xf
+    if str(part["node"]) in ["body", "driver", "passenger"]:
+      var room: AABB = in_car * (found as MeshInstance3D).mesh.get_aabb()
+      frame_room = room if not frame_room.has_volume() \
+        else frame_room.merge(room)
+    var mi := MeshInstance3D.new()
+    mi.mesh = (found as MeshInstance3D).mesh
+    mi.name = str(part["node"])
+    # test hook for pictures: HIDE="body,gbx_case" leaves those parts out,
+    # to see what is inside them
+    if str(part["node"]) in OS.get_environment("HIDE").split(","):
+      mi.visible = false
+    var a := int(part["a"])
+    var into_a: Transform3D = (rest[a] as Transform3D).affine_inverse()
+    match str(part["t"]):
+      "fixed":
+        mi.transform = into_a * in_car
+        nodes[a].add_child(mi)
+      "control":
+        mi.transform = into_a * in_car
+        nodes[a].add_child(mi)
+        var what: Dictionary = naked_rig["nodes"][str(part["node"])]
+        controlled[str(part["node"])] = {"mi": mi, "into": into_a,
+          "in_car": in_car, "motion": what["motion"],
+          "pivot": what.get("pivot")}
+      "works":
+        mi.transform = into_a * in_car
+        nodes[a].add_child(mi)
+        worked.append({"mi": mi, "into": into_a, "in_car": in_car,
+          "slide": part["slide"], "turn": part["turn"]})
+      "aim":
+        var b := int(part["b"])
+        sim_root.add_child(mi)
+        aimed.append({"mi": mi, "a": a, "b": b, "in_car": in_car,
+          "into_a": into_a,
+          "into_b": (rest[b] as Transform3D).affine_inverse(),
+          "pivot": _v3(part["pivot"]), "aim": _v3(part["aim"]),
+          "stretch": bool(part["stretch"])})
+      _:
+        _fail("unknown kind of part " + str(part["t"]))
+        return false
+    drawn_parts[str(part["node"])] = {"mi": mi, "in_car": in_car,
+      "a": a, "into": into_a}
+    drawn += 1
+  _order_parts()
+  if drawn == 0:
+    _fail("the new car came without any parts")
+    return false
+  chassis_into = (rest[int(car_info["chassis"])] as Transform3D) \
+    .affine_inverse()
+  var chassis := int(car_info["chassis"])
+  rig_chassis = nodes[chassis]
+  var into_chassis: Transform3D = \
+    (rest[chassis] as Transform3D).affine_inverse()
+  if not frame_room.has_volume():
+    _fail("the new car came without its frame")
+    return false
+  body_at = into_chassis * frame_room.get_center()
+  # a little over the frame's half sizes, but no lower than it reaches
+  body_size = 0.5 * frame_room.size + Vector3(0.05, 0.02, 0.0)
+  wheel_size = Vector3(0.42, 0.24, 0.34)
+  firings = 12
+  return true
+
+
+# the new car's parts that span two bodies, and its pedals and gear lever
+func _update_naked(dt: float) -> void:
+  if scene_kind != "car" or not _naked():
+    return
+  for part in aimed:
+    # where each end's body has taken the car's frame as drawn
+    var xa: Transform3D = nodes[part["a"]].transform * part["into_a"]
+    var xb: Transform3D = nodes[part["b"]].transform * part["into_b"]
+    var pivot: Vector3 = part["pivot"]
+    var drawn: Vector3 = part["aim"] - pivot
+    var pa := xa * pivot
+    var d: Vector3 = xb * (part["aim"] as Vector3) - pa
+    var along := drawn.normalized()
+    # it rolls with body a, and swings the shortest way to point at its end
+    var turn := Basis(Quaternion(
+      (xa.basis * along).normalized(), d.normalized())) * xa.basis
+    if part["stretch"]:
+      var s := d.length() / drawn.length() - 1.0
+      turn = turn * Basis(
+        Vector3(1, 0, 0) + along * (s * along.x),
+        Vector3(0, 1, 0) + along * (s * along.y),
+        Vector3(0, 0, 1) + along * (s * along.z))
+    (part["mi"] as MeshInstance3D).transform = Transform3D(
+      turn, pa - turn * pivot) * (part["in_car"] as Transform3D)
+  # what the clutch's and the gearbox's mechanisms have moved: each on its
+  # body, turned about its pivot and slid along its axis as the core reports
+  for part in worked:
+    var move := Transform3D.IDENTITY
+    if part["turn"] != null:
+      var t: Dictionary = part["turn"]
+      move = _turned(_v3(t["pivot"]), _v3(t["axis"]),
+        tel[WORKS + int(t["by"][0])] * float(t["by"][1]))
+    if part["slide"] != null:
+      var s: Dictionary = part["slide"]
+      var by := tel[WORKS + int(s["by"][0])] * float(s["by"][1])
+      move = Transform3D(Basis.IDENTITY, _v3(s["axis"]) * by) * move
+    (part["mi"] as MeshInstance3D).transform = \
+      (part["into"] as Transform3D) * move * (part["in_car"] as Transform3D)
+  _update_controls(dt)
+
+
+# what each control stands at, in its own units
+func _inputs() -> Dictionary:
+  # the brake and clutch pedals and the handbrake's lever are parts the core
+  # moves, so they are drawn where it has them, not where the keys ask for
+  var turn := func(node_name: String) -> float:
+    return float(naked_rig["nodes"][node_name]["motion"]["rad_per_unit"])
+  # no oil pressure, water heat or fuel is simulated: those needles rest at
+  # zero. Nobody works the starters while driving; the starting handle swings
+  # as the physics core has it
+  return {"steer": tel[16], "throttle": tel[3],
+    "brake": tel[19] / turn.call("pedal_brake"),
+    "clutch": tel[WORKS + W_CLUTCH_PEDAL] / turn.call("pedal_clutch"),
+    "handbrake": tel[20] / turn.call("handbrake_lever"), "tacho": tel[1],
+    "speedo": absf(tel[0]) * 3.6, "oil": 0.0, "water": 40.0, "fuel": 0.0,
+    "pull_start": 0.0, "crank_push": 0.0, "crank_angle": 0.0}
+
+
+# a turn by rad about an axis through a point
+func _turned(pivot: Vector3, axis: Vector3, rad: float) -> Transform3D:
+  var b := Basis(axis.normalized(), rad)
+  return Transform3D(b, pivot - b * pivot)
+
+
+# the value at x of a table of [place, value] rows
+func _table(rows: Array, x: float):
+  var at := clampf(x, rows[0][0], rows[-1][0])
+  for k in range(rows.size() - 1):
+    if at <= rows[k + 1][0]:
+      var u: float = (at - rows[k][0]) / (rows[k + 1][0] - rows[k][0])
+      var a = rows[k][1]
+      var b = rows[k + 1][1]
+      if a is Array:
+        return _v3(a).lerp(_v3(b), u)
+      return lerpf(a, b, u)
+  var last = rows[-1][1]
+  return _v3(last) if last is Array else float(last)
+
+
+# the gear lever is where the core's gearbox has it: across the gate by
+# the planes its foot has crossed, along it by the turn of the rail it holds
+func _move_gate() -> void:
+  var gate: Dictionary = naked_rig["controls"]["gear"]
+  gate_at.x = -deg_to_rad(float(gate["deg_across_per_plane"])) \
+    * tel[WORKS + W_ACROSS]
+  gate_at.y = tel[WORKS + W_ALONG]
+
+
+# the place of one part that turns or slides, in the car's frame as drawn
+func _control_move(motion: Dictionary, inputs: Dictionary,
+    _moves: Dictionary, _dt: float) -> Transform3D:
+  match str(motion["type"]):
+    "turn":
+      var x: float = inputs[str(motion["input"])]
+      var rad := 0.0
+      if motion.has("table_input_rad"):
+        rad = _table(motion["table_input_rad"], x)
+      else:
+        if motion.has("clamp"):
+          x = clampf(x, motion["clamp"][0], motion["clamp"][1])
+        rad = float(motion["rad_per_unit"]) * (x - float(
+          motion.get("zero", 0.0)))
+      return _turned(_v3(motion["pivot"]), _v3(motion["axis"]), rad)
+    "slide":
+      var by := Vector3.ZERO
+      if motion.has("table_input_vector"):
+        by = _table(motion["table_input_vector"],
+          inputs[str(motion["input"])])
+      else:
+        by = _v3(motion["vector_per_unit"]) \
+          * float(inputs[str(motion["input"])])
+      return Transform3D(Basis.IDENTITY, by)
+    "slide_turn":
+      if motion.has("per_gear"):
+        return _shift_move(motion)
+      var slid := _v3(motion["vector_per_unit"]) \
+        * float(inputs[str(motion["inputs"][0])])
+      var turn := _turned(_v3(motion["pivot"]) + slid, _v3(motion["axis"]),
+        float(motion["rad_per_unit"])
+        * float(inputs[str(motion["inputs"][1])]))
+      return turn * Transform3D(Basis.IDENTITY, slid)
+    "gate":
+      _move_gate()
+      var about := _v3(motion["pivot"])
+      var b := Basis(Vector3(1, 0, 0), gate_at.x) \
+        * Basis(Vector3(0, 1, 0), gate_at.y)
+      return Transform3D(b, about - b * about)
+  _fail("unknown control motion " + str(motion["type"]))
+  return Transform3D.IDENTITY
+
+
+# the shift shaft, or the rod that takes its motion on to the gearbox. The
+# gear lever's foot is a ball in the socket of the shaft's crank arm: the
+# shaft slides as far as the foot goes along the car, and turns as the foot
+# swings the arm across it. The rod turns as much about its own line
+func _shift_move(motion: Dictionary) -> Transform3D:
+  _move_gate()
+  var rig_nodes: Dictionary = naked_rig["nodes"]
+  var ball := _v3(rig_nodes["gear_lever"]["motion"]["pivot"])
+  var foot0 := _v3(rig_nodes["shift_rod"]["a"])
+  var lever := Basis(Vector3(1, 0, 0), gate_at.x) \
+    * Basis(Vector3(0, 1, 0), gate_at.y)
+  var foot := ball + lever * (foot0 - ball)
+  var arm := foot0.z - float(rig_nodes["shift_shaft"]["motion"]["pivot"][2])
+  var rad := -asin(clampf((foot.y - foot0.y) / arm, -1.0, 1.0))
+  var slid := _v3(motion["slide_axis"]) * (foot.x - foot0.x)
+  return Transform3D(Basis.IDENTITY, slid) \
+    * _turned(_v3(motion["pivot"]), _v3(motion["axis"]), rad)
+
+
+# from the drawn line a0 to b0 to the line a to b: it keeps a's end and
+# swings the shortest way; stretch lengthens it along its line. This and the
+# limbs below follow controls.py of the car's designer, whose collision check
+# posed the parts so
+func _between(a0: Vector3, b0: Vector3, a: Vector3, b: Vector3,
+    stretch: bool) -> Transform3D:
+  var along := (b0 - a0).normalized()
+  var d := b - a
+  var turn := Basis(Quaternion(along, d.normalized()))
+  if stretch:
+    var s := d.length() / b0.distance_to(a0) - 1.0
+    turn = turn * Basis(
+      Vector3(1, 0, 0) + along * (s * along.x),
+      Vector3(0, 1, 0) + along * (s * along.y),
+      Vector3(0, 0, 1) + along * (s * along.z))
+  return Transform3D(turn, a - turn * a0)
+
+
+# how a part that is a body of its own has moved from as drawn, against the
+# chassis
+func _body_move(node_name: String) -> Transform3D:
+  var entry: Dictionary = drawn_parts[node_name]
+  var chassis: Node3D = nodes[int(car_info["chassis"])]
+  return (chassis.transform * chassis_into).affine_inverse() \
+    * (nodes[int(entry["a"])].transform * (entry["into"] as Transform3D))
+
+
+# a link between two ends, each carried by a part or by the body
+func _link_move(motion: Dictionary, moves: Dictionary) -> Transform3D:
+  var ends: Array = [motion["end_a"], motion["end_b"]]
+  var carried: Array[Transform3D] = []
+  for e in ends:
+    var rides := str(e["rides"])
+    if rides == "body" or moves.has(rides):
+      carried.append(moves.get(rides, Transform3D.IDENTITY))
+    elif drawn_parts.has(rides) and not controlled.has(rides):
+      carried.append(_body_move(rides))
+    else:
+      _fail("a control link rides on %s, which does not move first" % rides)
+      carried.append(Transform3D.IDENTITY)
+  var a0 := _v3(ends[0]["at"])
+  var b0 := _v3(ends[1]["at"])
+  var a := carried[0] * a0
+  var b := carried[1] * b0
+  if ends[1].has("slides_along"):
+    # the end in a bore stays on its axis, and the rod keeps its length
+    var axis := _v3(ends[1]["slides_along"]).normalized()
+    var w := b0 - a
+    var part := w.dot(axis)
+    var root := part * part - (w.length_squared()
+      - a0.distance_squared_to(b0))
+    var one := -part + sqrt(maxf(root, 0.0))
+    var other := -part - sqrt(maxf(root, 0.0))
+    b = b0 + axis * (one if absf(one) < absf(other) else other)
+  return _between(a0, b0, a, b, bool(motion["stretch"]))
+
+
+# the middle joint (elbow, knee) of a limb of two bones from root to target,
+# bent towards pole; "reached" is false when the target is out of reach
+func _two_bone(root: Vector3, target: Vector3, bones: Array,
+    pole: Vector3) -> Dictionary:
+  var one: float = bones[0]
+  var two: float = bones[1]
+  var v := target - root
+  var d := v.length()
+  var reached := d <= one + two + 1.0e-4 and d >= absf(one - two) - 1.0e-4
+  d = clampf(d, absf(one - two) + 1.0e-6, one + two - 1.0e-6)
+  var u := v.normalized()
+  var along := (one * one - two * two + d * d) / (2.0 * d)
+  var off := sqrt(maxf(one * one - along * along, 0.0))
+  var bend := (pole - u * pole.dot(u)).normalized()
+  return {"joint": root + u * along + bend * off, "reached": reached}
+
+
+# heel and ankle with the ball of the foot at ball: the heel on the floor if
+# the leg reaches the ankle so, otherwise the foot turned about the ball,
+# the heel lifted, until it does. made: the foot's figures from the rig
+func _foot_on(ball: Vector3, root: Vector3, reach: float,
+    made: Dictionary) -> Dictionary:
+  var sole := float(made["sole"])
+  var flat := asin(clampf((ball.z - float(made["floor_z"])) / sole, 0.0, 1.0))
+  var at := func(pitch: float) -> Dictionary:
+    var s := Vector3(cos(pitch), 0.0, sin(pitch))
+    var u := Vector3(-sin(pitch), 0.0, cos(pitch))
+    var heel := ball - s * sole
+    return {"heel": heel, "ball": ball, "pitch": pitch,
+      "ankle": heel + s * float(made["ank_s"]) + u * float(made["ank_u"])}
+  var here: Dictionary = at.call(flat)
+  if (here["ankle"] as Vector3).distance_to(root) <= reach:
+    return here
+  var low := flat
+  var high := deg_to_rad(75.0)
+  for i in range(40):
+    var mid := 0.5 * (low + high)
+    if (at.call(mid)["ankle"] as Vector3).distance_to(root) > reach:
+      low = mid
+    else:
+      high = mid
+  return at.call(high)
+
+
+# the hand's move from its drawn grip on the rim: turning with the rim, or,
+# for the right hand, onto the gear knob or the handbrake's grip where they
+# are now (controls.hand_frame of the car's designer)
+func _hand_frame(on: String, made: Dictionary, moves: Dictionary,
+    steer_at: float) -> Transform3D:
+  var wheel: Dictionary = naked_rig["nodes"]["steering_wheel"]["motion"]
+  var centre := _v3(wheel["pivot"])
+  var spin := _v3(wheel["axis"]).normalized()
+  if on == "wheel":
+    var follow := float(made["hands_follow_rad"])
+    return _turned(centre, spin,
+      float(wheel["rad_per_unit"]) * clampf(steer_at, -follow, follow))
+  var tip := _v3(made["tip0"])
+  var out0 := tip - centre - spin * (tip - centre).dot(spin)
+  out0 = out0.normalized()
+  var drawn := Basis(spin.cross(out0), spin, out0)
+  var to: Vector3
+  var palm: Vector3
+  var out: Vector3
+  if on == "gear":
+    to = (moves["gear_lever"] as Transform3D) * _v3(made["knob0"])
+    palm = Vector3(0.0, 0.0, -1.0)
+    out = Vector3(1.0, 0.0, 0.0)
+  else:
+    var lever: Transform3D = moves["handbrake_lever"]
+    to = lever * _v3(made["hbgrip0"])
+    var along := (lever.basis * _v3(made["hbdir0"])).normalized()
+    var up := Vector3(0.0, 0.0, 1.0)
+    palm = -(up - along * up.dot(along)).normalized()
+    out = along.cross(palm)
+  var turn := Basis(palm.cross(out), palm, out) * drawn.transposed()
+  return Transform3D(turn, to - turn * tip)
+
+
+# the right hand goes over to what it has to work, quickly but not at once:
+# to the knob for a gear change, to the handbrake while that is pulled
+func _move_right_hand(made: Dictionary, moves: Dictionary, inputs: Dictionary,
+    dt: float) -> Transform3D:
+  var want := "wheel"
+  if tel[WORKS + W_HAND] > 0.5:
+    want = "gear"
+  elif tel[18] > 0.02:
+    want = "handbrake"
+  if hand_forced != "":
+    want = hand_forced
+  if want != hand_on:
+    hand_from = hand_now
+    hand_on = want
+    hand_there = 0.0
+  hand_there = minf(1.0, hand_there + dt / 0.18)
+  var goal := _hand_frame(hand_on, made, moves, inputs["steer"])
+  if hand_there >= 1.0:
+    hand_now = goal
+    return hand_now
+  var u := smoothstep(0.0, 1.0, hand_there)
+  var tip := _v3(made["tip0"])
+  var spot := (hand_from * tip).lerp(goal * tip, u)
+  var turn := Basis(hand_from.basis.get_rotation_quaternion().slerp(
+    goal.basis.get_rotation_quaternion(), u))
+  hand_now = Transform3D(turn, spot - turn * tip)
+  return hand_now
+
+
+# the driver's arms and legs, for each state of the controls: the wrists on
+# the rim, the feet on the pedals, elbows and knees by the two bones
+func _move_limbs(moves: Dictionary, inputs: Dictionary,
+    dt: float) -> void:
+  var limbs := {}
+  for node_name in controlled:
+    var motion: Dictionary = controlled[node_name]["motion"]
+    if str(motion["type"]) != "two_bone":
+      continue
+    var limb := str(motion["limb"])
+    if not limbs.has(limb):
+      limbs[limb] = {}
+    limbs[limb][str(motion["part"])] = node_name
+  for limb in limbs:
+    var parts: Dictionary = limbs[limb]
+    var motion: Dictionary = controlled[parts["end"]]["motion"]
+    var made: Dictionary = motion["geometry"]
+    var root := _v3(motion["root"])
+    var pole := _v3(motion["pole"])
+    var bones: Array = motion["bones"]
+    var reach: float = bones[0] + bones[1] - 0.005
+    var arm := str(limb).begins_with("arm")
+    var pads: Dictionary = {} if arm else made["pads"]
+    var own := "clutch" if str(limb) == "leg_left" else "throttle"
+    # the ankle or wrist as drawn, which the rig's pivots must agree with
+    var at_rest := {} if arm else _foot_on(_v3(pads[own]), root, reach, made)
+    var end0: Vector3 = _v3(made["end0"]) if arm else at_rest["ankle"]
+    if end0.distance_to(_v3(controlled[parts["end"]]["pivot"])) > 0.002:
+      _fail("the driver's %s does not end where it is drawn" % limb)
+      return
+    var drawn := _two_bone(root, end0, bones, pole)
+    if (drawn["joint"] as Vector3).distance_to(
+        _v3(controlled[parts["lower"]]["pivot"])) > 0.002:
+      _fail("the driver's %s does not bend as it is drawn" % limb)
+      return
+    var end: Vector3
+    if arm:
+      var held: Transform3D
+      if str(limb) == "arm_right":
+        held = _move_right_hand(made, moves, inputs, dt)
+      else:
+        held = _hand_frame("wheel", made, moves, inputs["steer"])
+      end = held * end0
+      moves[parts["end"]] = held
+    else:
+      # the left foot works the clutch; the right the throttle, or, while
+      # braking, the brake, going over to it quickly rather than at once
+      var ball: Vector3 = (moves["pedal_" + own] as Transform3D) \
+        * _v3(pads[own])
+      if own == "throttle":
+        ball = ball.lerp((moves["pedal_brake"] as Transform3D)
+          * _v3(pads["brake"]), on_brake)
+      var foot := _foot_on(ball, root, reach, made)
+      end = foot["ankle"]
+      # carried by its heel and the ball of the foot
+      moves[parts["end"]] = _between(at_rest["heel"], at_rest["ball"],
+        foot["heel"], foot["ball"], false)
+    var now := _two_bone(root, end, bones, pole)
+    if not now["reached"]:
+      short_reaches += 1
+    moves[parts["upper"]] = _between(root, drawn["joint"], root,
+      now["joint"], false)
+    moves[parts["lower"]] = _between(drawn["joint"], end0, now["joint"],
+      end, false)
+
+
+# the parts the driver's controls move, for the eye only: the core takes the
+# controls themselves, and weighs these where they are drawn
+func _update_controls(dt: float) -> void:
+  if controlled.is_empty() or tel.size() < TEL_COUNT:
+    return
+  var inputs := _inputs()
+  # test hook for pictures: HAND="gear" or "handbrake" holds the right hand
+  if OS.get_environment("HAND") != "":
+    hand_forced = OS.get_environment("HAND")
+  on_brake = move_toward(on_brake, 1.0 if tel[4] > 0.02 else 0.0, 6.0 * dt)
+  var moves := {}
+  for kind in [["turn", "gate", "slide_turn"], ["slide"], ["link"]]:
+    for node_name in controlled:
+      var motion: Dictionary = controlled[node_name]["motion"]
+      if not str(motion["type"]) in kind:
+        continue
+      if str(motion["type"]) == "link":
+        moves[node_name] = _link_move(motion, moves)
+      else:
+        moves[node_name] = _control_move(motion, inputs, moves, dt)
+  _move_limbs(moves, inputs, dt)
+  for node_name in controlled:
+    if not moves.has(node_name):
+      _fail("nothing moved the control part " + str(node_name))
+      return
+    var part: Dictionary = controlled[node_name]
+    (part["mi"] as MeshInstance3D).transform = \
+      (part["into"] as Transform3D) \
+      * (moves[node_name] as Transform3D) * (part["in_car"] as Transform3D)
+
+
+# ------------------------------------------------------------ part focus
+
+
+# browsing goes round the car corner by corner, then through the rest of the
+# chassis; a part the list does not know comes after them, so none is lost
+func _order_parts() -> void:
+  var want: Array[String] = []
+  for corner in ["FL", "FR", "RL", "RR"]:
+    for what in ["carrier", "wheel", "upper_arm", "lower_arm", "tie_rod",
+        "toe_link", "drive_shaft", "damper_body", "damper_rod", "spring",
+        "brake_hose", "handbrake_cable", "arb_arm", "drop_link"]:
+      want.append(what + "_" + corner)
+  want.append_array(["rack", "steering_wheel", "steering_column_0",
+    "steering_column_1", "steering_column_2", "steering_column_3",
+    "steering_column_4", "pedal_throttle", "pedal_brake", "pedal_clutch",
+    "pushrod_brake", "pushrod_clutch", "throttle_core_pedal",
+    "throttle_core_lever", "throttle_linkage", "gear_lever",
+    "shift_rod_front", "shift_rod", "handbrake_lever",
+    "handbrake_wire_lever", "handbrake_equaliser",
+    "handbrake_wire_equaliser", "handbrake_wire_equaliser_L",
+    "handbrake_wire_equaliser_R", "pull_start_handle", "pull_start_cord",
+    "starting_handle", "starting_handle_spring", "gauge_needle_tacho",
+    "gauge_needle_speedo", "gauge_needle_oil", "gauge_needle_water",
+    "gauge_needle_fuel", "driver", "passenger"])
+  parts_list.clear()
+  for n in want:
+    if drawn_parts.has(n):
+      parts_list.append(n)
+  var others: Array = drawn_parts.keys().filter(
+    func(n): return not parts_list.has(n) and n != "body")
+  others.sort()
+  for n in others:
+    parts_list.append(str(n))
+  if drawn_parts.has("body"):
+    parts_list.append("body")
+
+
+# a part's separate pieces: in each material, the triangles joined through
+# shared corners. Each piece has its material, triangles, middle and box, in
+# the mesh's own frame. Worked out when first asked for
+func _pieces(node_name: String) -> Array:
+  if part_pieces.has(node_name):
+    return part_pieces[node_name]
+  var mesh: Mesh = (drawn_parts[node_name]["mi"] as MeshInstance3D).mesh
+  var out: Array = []
+  for s in range(mesh.get_surface_count()):
+    var arrays := mesh.surface_get_arrays(s)
+    var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+    var index := PackedInt32Array()
+    if arrays[Mesh.ARRAY_INDEX] != null:
+      index = arrays[Mesh.ARRAY_INDEX]
+    if index.is_empty():
+      index.resize(verts.size())
+      for i in range(verts.size()):
+        index[i] = i
+    var material := mesh.surface_get_material(s)
+    var named := "unnamed" if material == null \
+      or material.resource_name == "" \
+      else material.resource_name.get_slice(".", 0)
+    # corners at one place, to 0.1 mm, count as one
+    var seen := {}
+    var same := PackedInt32Array()
+    same.resize(verts.size())
+    for i in range(verts.size()):
+      var key := Vector3i((verts[i] * 10000.0).round())
+      same[i] = seen.get_or_add(key, i)
+    var up := PackedInt32Array()
+    up.resize(verts.size())
+    for i in range(verts.size()):
+      up[i] = i
+    for k in range(0, index.size(), 3):
+      var root := same[index[k]]
+      while up[root] != root:
+        up[root] = up[up[root]]
+        root = up[root]
+      for j in [1, 2]:
+        var other := same[index[k + j]]
+        while up[other] != other:
+          up[other] = up[up[other]]
+          other = up[other]
+        up[other] = root
+    var found := {}
+    for k in range(0, index.size(), 3):
+      var root := same[index[k]]
+      while up[root] != root:
+        root = up[root]
+      if not found.has(root):
+        # a plain array: a packed one would be copied out of the table
+        found[root] = []
+      found[root].append(k)
+    for root in found:
+      var tris := PackedVector3Array()
+      for k in found[root]:
+        tris.append(verts[index[k]])
+        tris.append(verts[index[k + 1]])
+        tris.append(verts[index[k + 2]])
+      var box := AABB(tris[0], Vector3.ZERO)
+      for v in tris:
+        box = box.expand(v)
+      out.append({"material": named, "tris": tris, "box": box,
+        "middle": box.get_center()})
+  # by material, and front to back, left to right, top down within one
+  var mesh_to_car: Transform3D = drawn_parts[node_name]["in_car"]
+  out.sort_custom(func(a, b):
+    if a["material"] != b["material"]:
+      return str(a["material"]) < str(b["material"])
+    var p: Vector3 = mesh_to_car * (a["middle"] as Vector3)
+    var q: Vector3 = mesh_to_car * (b["middle"] as Vector3)
+    if absf(p.x - q.x) > 0.02:
+      return p.x > q.x
+    if absf(p.y - q.y) > 0.02:
+      return p.y > q.y
+    return p.z > q.z)
+  part_pieces[node_name] = out
+  return out
+
+
+# a name to read: "carrier FL" as "front left carrier"
+func _part_title(node_name: String) -> String:
+  var words := node_name.split("_")
+  var where := {"FL": "front left", "FR": "front right",
+    "RL": "rear left", "RR": "rear right"}
+  if where.has(words[-1]):
+    var rest := words.slice(0, -1)
+    return str(where[words[-1]]) + " " + " ".join(rest)
+  return " ".join(words)
+
+
+func _focus_text() -> String:
+  if focus < 0:
+    return "camera: whole car   N/B parts  click to pick"
+  var node_name := parts_list[focus]
+  var line := "camera: %s (part %d of %d)" % [_part_title(node_name),
+    focus + 1, parts_list.size()]
+  if focus_piece >= 0:
+    var all := _pieces(node_name)
+    line += ": %s, piece %d of %d" % [
+      str(all[focus_piece]["material"]).replace("_", " "), focus_piece + 1,
+      all.size()]
+  return line + "\n./, pieces  N/B parts  click to pick  V whole car"
+
+
+# what the camera looks at, and how big it is, in the mesh's frame
+func _focus_box() -> AABB:
+  var node_name := parts_list[focus]
+  if focus_piece >= 0:
+    return _pieces(node_name)[focus_piece]["box"]
+  return (drawn_parts[node_name]["mi"] as MeshInstance3D).mesh.get_aabb()
+
+
+# where that is now, in the simulator's frame. A wheel's pieces are seen at
+# the axle abreast of them, so the view does not circle as the wheel spins
+func _focus_point() -> Vector3:
+  var node_name := parts_list[focus]
+  var entry: Dictionary = drawn_parts[node_name]
+  var mi: MeshInstance3D = entry["mi"]
+  var middle := _focus_box().get_center()
+  if node_name.begins_with("wheel_"):
+    var in_car: Transform3D = entry["in_car"]
+    var hub := _v3(naked_rig["nodes"][node_name]["pivot"])
+    var along: float = ((in_car * middle) - hub).y
+    middle = in_car.affine_inverse() * (hub + Vector3(0.0, along, 0.0))
+  return sim_root.transform.affine_inverse() \
+    * (mi.global_transform * middle)
+
+
+func _set_focus(part: int, piece: int) -> void:
+  if focus_shade != null and is_instance_valid(focus_shade):
+    focus_shade.queue_free()
+  focus_shade = null
+  focus = part
+  focus_piece = piece
+  if focus < 0:
+    return
+  # measured in the car's frame: a mesh's own units may be scaled
+  var in_car: Transform3D = drawn_parts[parts_list[focus]]["in_car"]
+  var box := in_car * _focus_box()
+  focus_dist = clampf(1.7 * box.size.length(), 0.35, 7.0)
+  _flash()
+
+
+# the chosen thing lights up for a moment, so that it can be told apart
+func _flash() -> void:
+  var node_name := parts_list[focus]
+  var mi: MeshInstance3D = drawn_parts[node_name]["mi"]
+  var shade := MeshInstance3D.new()
+  if focus_piece >= 0:
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = _pieces(node_name)[focus_piece]["tris"]
+    var made := ArrayMesh.new()
+    made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    shade.mesh = made
+  else:
+    shade.mesh = mi.mesh
+  var glow := StandardMaterial3D.new()
+  glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+  glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+  glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+  glow.albedo_color = Color(1.0, 0.9, 0.2, 0.55)
+  # seen through whatever is in front, to show where it is
+  glow.render_priority = 1
+  glow.no_depth_test = true
+  shade.material_override = glow
+  mi.add_child(shade)
+  focus_shade = shade
+  focus_shown = 0.0
+
+
+func _update_focus_shade(dt: float) -> void:
+  if focus_shade == null or not is_instance_valid(focus_shade):
+    return
+  focus_shown += dt
+  var left := 1.0 - clampf((focus_shown - 0.5) / 0.7, 0.0, 1.0)
+  (focus_shade.material_override as StandardMaterial3D).albedo_color.a = \
+    0.55 * left
+  if left <= 0.0:
+    focus_shade.queue_free()
+    focus_shade = null
+
+
+func _step_part(by: int) -> void:
+  if parts_list.is_empty():
+    return
+  var next := (0 if by > 0 else parts_list.size() - 1) if focus < 0 \
+    else posmod(focus + by, parts_list.size())
+  _set_focus(next, -1)
+
+
+# through the pieces of the chosen part, the whole part between the ends
+func _step_piece(by: int) -> void:
+  if focus < 0:
+    return
+  var count := _pieces(parts_list[focus]).size()
+  _set_focus(focus, posmod(focus_piece + 1 + by, count + 1) - 1)
+
+
+# the nearest piece of the car that a ray meets: [part, piece], or empty.
+# The ray is given in the scene's frame
+func _pick(origin: Vector3, towards: Vector3) -> Array:
+  var best := INF
+  var hit: Array = []
+  for k in range(parts_list.size()):
+    var node_name := parts_list[k]
+    var mi: MeshInstance3D = drawn_parts[node_name]["mi"]
+    var into := mi.global_transform.affine_inverse()
+    var from := into * origin
+    var way := into.basis * towards
+    if mi.mesh.get_aabb().grow(0.01).intersects_ray(from, way) == null:
+      continue
+    var all := _pieces(node_name)
+    for i in range(all.size()):
+      if (all[i]["box"] as AABB).grow(0.001).intersects_ray(from, way) \
+          == null:
+        continue
+      var tris: PackedVector3Array = all[i]["tris"]
+      for v in range(0, tris.size(), 3):
+        var at = Geometry3D.ray_intersects_triangle(from, way, tris[v],
+          tris[v + 1], tris[v + 2])
+        if at == null:
+          continue
+        # how far along the ray, which is the same measure in both frames
+        var far: float = ((at as Vector3) - from).dot(way) \
+          / way.length_squared()
+        if far > 0.0 and far < best:
+          best = far
+          hit = [k, i]
+  return hit
 
 
 func _frame_toy() -> void:
@@ -1065,7 +1940,7 @@ func _place_seg(mi: MeshInstance3D, a: Vector3, b: Vector3, r: float) -> void:
 
 func _update_driver(dt: float) -> void:
   if rig_chassis == null or not is_instance_valid(rig_chassis) \
-      or scene_kind != "car":
+      or scene_kind != "car" or _naked():
     return
   rig_time += dt
   # steering wheel angle: the pinion angle about the chassis up axis,
@@ -1202,20 +2077,49 @@ func _unhandled_input(ev: InputEvent) -> void:
   if ev is InputEventMouseMotion:
     var m := ev as InputEventMouseMotion
     if m.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
+      # a drag is not a pick
+      if press_at != Vector2.INF and m.position.distance_to(press_at) > 5.0:
+        press_at = Vector2.INF
       look_yaw -= m.relative.x * 0.005
       look_pitch = clampf(look_pitch + m.relative.y * 0.005, LOOK_LOWEST,
                           LOOK_HIGHEST)
+  elif ev is InputEventMouseButton and not ev.pressed:
+    var r := ev as InputEventMouseButton
+    if r.button_index == MOUSE_BUTTON_LEFT and press_at != Vector2.INF:
+      press_at = Vector2.INF
+      if scene_kind == "car" and _naked():
+        var hit := _pick(cam.project_ray_origin(r.position),
+          cam.project_ray_normal(r.position))
+        if not hit.is_empty():
+          _set_focus(hit[0], hit[1])
   elif ev is InputEventMouseButton and ev.pressed:
     var b := ev as InputEventMouseButton
-    if b.button_index == MOUSE_BUTTON_WHEEL_UP:
-      look_dist = maxf(2.5, look_dist * 0.92)
+    if b.button_index == MOUSE_BUTTON_LEFT:
+      press_at = b.position
+    elif b.button_index == MOUSE_BUTTON_WHEEL_UP:
+      if focus >= 0:
+        focus_dist = maxf(0.08, focus_dist * 0.90)
+      else:
+        look_dist = maxf(2.5, look_dist * 0.92)
     elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-      look_dist = minf(30.0, look_dist * 1.08)
+      if focus >= 0:
+        focus_dist = minf(30.0, focus_dist * 1.10)
+      else:
+        look_dist = minf(30.0, look_dist * 1.08)
     elif b.button_index == MOUSE_BUTTON_MIDDLE:
+      _set_focus(-1, -1)
       look_yaw = 0.0
       look_pitch = 0.33
       look_dist = 6.9
+  elif ev is InputEventKey and ev.pressed and scene_kind == "car" \
+      and _naked() and ev.keycode in [KEY_N, KEY_B, KEY_PERIOD, KEY_COMMA]:
+    match ev.keycode:
+      KEY_N: _step_part(1)
+      KEY_B: _step_part(-1)
+      KEY_PERIOD: _step_piece(1)
+      KEY_COMMA: _step_piece(-1)
   elif ev is InputEventKey and ev.pressed and ev.keycode == KEY_V:
+    _set_focus(-1, -1)
     look_yaw = 0.0
     look_pitch = 0.33
     look_dist = 6.9
@@ -1262,6 +2166,18 @@ func _update_camera(dt: float) -> void:
     cam_z = lerpf(cam_z, target.z, 1.0 - exp(-4.0 * dt))
     var oy := cam_yaw + look_yaw
     var ob := Vector3(cos(oy), sin(oy), 0.0)
+    if focus >= 0:
+      # held on the part itself, with no lag, whatever the car does
+      var at := _focus_point()
+      var from := at - ob * (focus_dist * cos(look_pitch)) \
+        + Vector3(0.0, 0.0, focus_dist * sin(look_pitch))
+      belly_light.visible = look_pitch < 0.0
+      belly_light.light_energy = BELLY_LIGHT
+      cam.near = 0.01
+      cam.global_position = sim_root.transform * from
+      cam.look_at(sim_root.transform * at, Vector3.UP)
+      return
+    cam.near = 0.05
     var want := target - ob * (look_dist * cos(look_pitch))
     var sink := smoothstep(0.0, 1.0, clampf(
         (LOOK_LEVEL - look_pitch) / LOOK_SINK, 0.0, 1.0))
@@ -1294,12 +2210,12 @@ func _update_camera(dt: float) -> void:
 func _update_ground_view() -> void:
   if scene_kind != "car" or rig_chassis == null:
     return
-  var at := PackedVector3Array([BODY_AT])
-  var size := PackedVector3Array([BODY_SIZE])
+  var at := PackedVector3Array([body_at])
+  var size := PackedVector3Array([body_size])
   var into_chassis := rig_chassis.transform.affine_inverse()
   for k in car_info["wheels"]:
     at.append(into_chassis * nodes[int(k)].transform.origin)
-    size.append(WHEEL_SIZE)
+    size.append(wheel_size)
   var into_car := rig_chassis.global_transform.affine_inverse()
   for m in ground_materials:
     m.set_shader_parameter("see_through", true)
@@ -1318,18 +2234,46 @@ func _update_hud() -> void:
     "%3.0f km/h   %5.0f rpm   gear %s\n" % [tel[0] * 3.6, tel[1], gs]
     + "mode %s   hubs: %s   driver: %s\n" % [
       names[clampi(int(tel[7]), 0, 2)],
-      "steel balls" if tel[8] < 0.5 else "hinge (LOD)",
+      "steel balls" if tel[8] < 0.5 else
+        ("hinge" if _naked() else "hinge (LOD)"),
       phases[clampi(int(tel[17]), 0, 3)]]
     + "lap %d   %.1f s   last %.1f   best %.1f\n" % [
       int(tel[9]), tel[10], tel[11], tel[12]]
     + "throttle %.0f%%  brake %.0f%%  clutch %.0f%%   sim x%.2f\n" % [
       tel[3] * 100, tel[4] * 100, tel[6] * 100, tel[14]]
-    + "1 Auto  2 Assist  3 Manual  F1-F4 scenes  R reset  Space action"
+    + ("brake pedal %.1f deg  line %.2f MPa\n" % [
+      rad_to_deg(tel[19]), tel[21]] if _naked() else "")
+    + "1 Auto  2 Assist  3 Manual  H handbrake  F1-F4 scenes  R reset  "
+    + "Space action" + ("\n" + _focus_text() if _naked() else "")
   )
 
 
 # test hook: SHOT=/path.png captures the screen after SHOT_FRAMES frames
 var shot_frames := 0
+
+
+# test hook: FOCUS="part" or "part:material" looks at that, from FOCUS_LOOK
+# = "yaw,pitch" radians
+func _focus_hook() -> void:
+  var ask := OS.get_environment("FOCUS")
+  if ask == "" or focus >= 0 or parts_list.is_empty():
+    return
+  var part := parts_list.find(ask.get_slice(":", 0))
+  if part < 0:
+    _fail("no part " + ask)
+    return
+  var piece := -1
+  if ask.contains(":"):
+    var all := _pieces(parts_list[part])
+    for i in range(all.size()):
+      if str(all[i]["material"]) == ask.get_slice(":", 1):
+        piece = i
+        break
+  _set_focus(part, piece)
+  var look := OS.get_environment("FOCUS_LOOK")
+  if look != "":
+    look_yaw = float(look.get_slice(",", 0))
+    look_pitch = float(look.get_slice(",", 1))
 
 
 func _shot_hook() -> void:
@@ -1359,9 +2303,9 @@ func _engine_sound() -> void:
     # below is a whole multiple of it, so the wave is continuous at the wrap
     phase = fmod(phase + rpm_s / 120.0 / MIX_RATE, 1.0)
     var s := 0.5 * sin(TAU * phase) + 0.8 * sin(TAU * phase * 2.0 + 0.4)
-    s += 0.5 * sin(TAU * phase * 4.0 + 1.1)
+    s += 0.5 * sin(TAU * phase * 0.5 * firings + 1.1)
     for k in range(1, 5):
-      s += sin(TAU * phase * 8.0 * k + 0.7 * k) / pow(float(k), 1.6)
+      s += sin(TAU * phase * firings * k + 0.7 * k) / pow(float(k), 1.6)
     noise_lp = lerpf(noise_lp, randf() * 2.0 - 1.0, 0.1)
     s += noise_lp * 0.3 * load_s
     s = tanh(s * 0.8)

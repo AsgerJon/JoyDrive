@@ -37,6 +37,8 @@ pub struct Controls {
   pub clutch: f64,
   /// 0 neutral, 1 to 4
   pub gear: i32,
+  /// 0 off, 1 pulled hard; works the rear brakes
+  pub handbrake: f64,
 }
 
 /// The one thing allowed to appear from nowhere: engine torque
@@ -52,17 +54,34 @@ pub struct Engine {
 }
 
 impl Engine {
-  /// 1.5 litre supercharged straight eight, about 350 hp at 7500 rpm
-  pub fn gp1500(fly: usize, chassis: usize) -> Engine {
+  /// An engine with a full throttle torque curve of (rpm, N m)
+  pub fn new(
+    fly: usize,
+    chassis: usize,
+    idle_rpm: f64,
+    limit_rpm: f64,
+    curve: Vec<(f64, f64)>,
+  ) -> Engine {
     Engine {
       fly,
       chassis,
       throttle: 0.0,
       rpm: 0.0,
       torque: 0.0,
-      idle_rpm: 1400.0,
-      limit_rpm: 8000.0,
-      curve: vec![
+      idle_rpm,
+      limit_rpm,
+      curve,
+    }
+  }
+
+  /// 1.5 litre supercharged straight eight, about 350 hp at 7500 rpm
+  pub fn gp1500(fly: usize, chassis: usize) -> Engine {
+    Engine::new(
+      fly,
+      chassis,
+      1400.0,
+      8000.0,
+      vec![
         (0.0, 120.0),
         (1000.0, 140.0),
         (2000.0, 200.0),
@@ -75,7 +94,7 @@ impl Engine {
         (8000.0, 300.0),
         (9000.0, 200.0),
       ],
-    }
+    )
   }
 
   fn curve_at(&self, rpm: f64) -> f64 {
@@ -171,10 +190,40 @@ pub struct Car {
   pub synced: bool,
   pub spec: CarSpec,
   pub ctl: Controls,
+  /// The two arms of a front anti-roll bar, on the new car
+  pub bar: Option<[usize; 2]>,
+  /// The new car's brakes, whose parts do the braking. None on the old
+  /// car, whose brake control sets each wheel's brake torque outright
+  pub brakes: Option<Box<crate::brakes::BrakeSystem>>,
+  /// The grip of a starting handle that swings free, on the new car, for
+  /// the wind to push
+  pub crank: Option<CrankGrip>,
   /// Local outline points of the wishbones, for drawing
   pub arm_pts: Vec<(usize, f64, Vec<V3>)>,
   /// Air movement, stepped each control update
   pub wind: crate::env::Wind,
+  /// For the new car: how each part of its model sits on the bodies. None
+  /// for the old car, which the server describes itself
+  pub look: Option<Box<crate::naked::Look>>,
+  /// The new car's clutch, whose parts set what the disc can carry. None
+  /// on the old car, whose clutch control sets that outright
+  pub clutch: Option<Box<crate::clutch::ClutchSystem>>,
+  /// The element that works the new car's gearbox. None on the old car,
+  /// whose gears are picked by number
+  pub gearbox: Option<usize>,
+  /// The new car's torsion damper in the clutch's disc: the element, and
+  /// the hub's body, which the disc turns through it
+  pub damper: Option<(usize, usize)>,
+}
+
+/// A point of a swinging part that the air pushes across the car
+#[derive(Clone, Copy, Debug)]
+pub struct CrankGrip {
+  pub body: usize,
+  /// In that body's frame
+  pub at: V3,
+  /// Drag coefficient times area, m^2
+  pub drag_area: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -184,9 +233,57 @@ pub struct CarSpec {
   pub clutch_torque: f64,
   pub brake_front: f64,
   pub brake_rear: f64,
+  /// What the handbrake adds at each rear wheel when pulled hard, N m
+  pub handbrake: f64,
+  /// Engine throttle opening at places of the pedal, both 0 to 1; empty
+  /// where the pedal opens the throttle one to one
+  pub throttle_map: Vec<(f64, f64)>,
   pub lsd_preload: f64,
   pub max_steer_wheel: f64,
   pub tooth: GearTeeth,
+  /// Rolling radius of the wheels, for what the driver reckons with
+  pub r_front: f64,
+  pub r_rear: f64,
+  /// Road wheel angle at full steering lock, for the same
+  pub road_lock: f64,
+  /// Drag area, m^2, side force area times its slope, m^2, and where the
+  /// side force acts, from the chassis body's centre of mass
+  pub cd_area: f64,
+  pub side_area: f64,
+  pub side_at: V3,
+  /// Engine speeds the driver changes gear by
+  pub shifts: Shifts,
+  /// The share of the planned speeds the autopilot goes for
+  pub auto_pace: f64,
+  /// Whether the autopilot also eases the brakes when the rear wheels near
+  /// locking, as it always does for the front ones
+  pub watch_rear_lock: bool,
+  /// How long the driver waits for a gear to go in before letting the
+  /// clutch up regardless, s
+  pub shift_wait: f64,
+  /// What the driver knows of the clutch: the pedal's place, 0 to 1, below
+  /// which the disc begins to carry, and what it carries with the pedal
+  /// up, N m. With the bite at 1 the pedal works over its whole travel
+  pub clutch_bite: f64,
+  pub clutch_full: f64,
+  /// For a standing start with the clutch slipped to hold the engine's
+  /// speed: that speed, rpm, and the torque the engine gives there, N m.
+  /// Without it the clutch is let up at a set rate
+  pub launch: Option<(f64, f64)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Shifts {
+  /// Change up above this at first, and above the second ever after
+  pub first_up: f64,
+  pub up: f64,
+  /// Change down below this
+  pub down: f64,
+  /// Or, braking, below the second if the lower gear would turn the engine
+  /// slower than the first
+  pub braking: (f64, f64),
+  /// Never into a gear that would turn the engine faster than this
+  pub most: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -209,8 +306,29 @@ impl Default for CarSpec {
       clutch_torque: 800.0,
       brake_front: 1100.0,
       brake_rear: 750.0,
+      handbrake: 0.0,
+      throttle_map: Vec::new(),
       lsd_preload: 140.0,
       max_steer_wheel: 6.0,
+      r_front: 0.37,
+      r_rear: 0.40,
+      road_lock: 0.42,
+      cd_area: 0.73,
+      side_area: 1.5,
+      side_at: v3(-0.25, 0.0, 0.15),
+      shifts: Shifts {
+        first_up: 7200.0,
+        up: 7100.0,
+        down: 4000.0,
+        braking: (7000.0, 5600.0),
+        most: 7600.0,
+      },
+      auto_pace: 0.97,
+      watch_rear_lock: false,
+      shift_wait: 0.3,
+      clutch_bite: 1.0,
+      clutch_full: 0.0,
+      launch: None,
       tooth: GearTeeth {
         input: 24.0,
         lay_in: 36.0,
@@ -228,6 +346,22 @@ impl Default for CarSpec {
 }
 
 impl CarSpec {
+  /// The engine throttle's opening with the pedal at p, both 0 to 1
+  pub fn opening(&self, p: f64) -> f64 {
+    let map = &self.throttle_map;
+    if map.is_empty() {
+      return p;
+    }
+    let p = clamp(p, map[0].0, map[map.len() - 1].0);
+    for pair in map.windows(2) {
+      let ((a, x), (b, y)) = (pair[0], pair[1]);
+      if p <= b {
+        return x + (p - a) / (b - a) * (y - x);
+      }
+    }
+    map[map.len() - 1].1
+  }
+
   /// Overall ratio of a gear including the final drive
   pub fn overall(&self, g: usize) -> f64 {
     let t = &self.tooth;
@@ -318,6 +452,164 @@ fn drive_line(
   out
 }
 
+/// Where the turning parts between the engine and the half shafts sit, in
+/// the car's frame, and the weight of the engine's rotating assembly
+pub struct DriveLayout {
+  pub fly: V3,
+  pub input: V3,
+  pub lay: V3,
+  pub main: V3,
+  pub free: [V3; 6],
+  pub carrier: V3,
+  pub side: [V3; 2],
+  pub pin: [V3; 2],
+  pub fly_mass: f64,
+  pub fly_inertia: f64,
+}
+
+/// The bodies and joints that make up the drive line
+pub struct DriveTrain {
+  pub fly: usize,
+  pub input: usize,
+  pub lay: usize,
+  pub main: usize,
+  pub free: [usize; 6],
+  pub carrier: usize,
+  pub side: [usize; 2],
+  pub pin: [usize; 2],
+  pub clutch_j: usize,
+  pub sel_j: [usize; 6],
+  pub lsd_j: usize,
+}
+
+/// Engine shaft, clutch, gearbox, final drive and bevel differential
+pub fn drive_train(
+  w: &mut World,
+  f: &Frame,
+  chassis: usize,
+  spec: &CarSpec,
+  at: &DriveLayout,
+) -> DriveTrain {
+  let qx = f.q.mul(Q::from_axis_angle(V3::Y, FRAC_PI_2));
+  let qy = f.q.mul(Q::from_axis_angle(V3::X, -FRAC_PI_2));
+  let (ex, ey) = (f.d(V3::X), f.d(V3::Y));
+  let t = spec.tooth.clone();
+  let place = |p: V3| f.p(p.x, p.y, p.z);
+
+  // engine rotating assembly, clutch, shafts
+  let fly = add_shaft(
+    w,
+    "flywheel",
+    place(at.fly),
+    qx,
+    at.fly_mass,
+    at.fly_inertia,
+  );
+  let input = add_shaft(w, "input", place(at.input), qx, 8.0, 0.010);
+  let lay = add_shaft(w, "lay", place(at.lay), qx, 5.0, 0.004);
+  let main = add_shaft(w, "main", place(at.main), qx, 4.0, 0.003);
+  let mut free = [0usize; 6];
+  for g in 0..6 {
+    let p = place(at.free[g]);
+    free[g] = add_shaft(w, &format!("gear{}", g + 1), p, qx, 0.6, 0.0015);
+  }
+  let carrier = add_shaft(w, "carrier", place(at.carrier), qy, 9.0, 0.04);
+  let mut side = [0usize; 2];
+  let mut pin = [0usize; 2];
+  for k in 0..2 {
+    side[k] = add_shaft(
+      w,
+      if k == 0 { "side_l" } else { "side_r" },
+      place(at.side[k]),
+      qy,
+      1.5,
+      0.004,
+    );
+  }
+  for k in 0..2 {
+    pin[k] = add_shaft(
+      w,
+      if k == 0 { "dpin1" } else { "dpin2" },
+      place(at.pin[k]),
+      qx,
+      0.3,
+      0.0004,
+    );
+  }
+  // hinge everything to the chassis on its axis
+  let hinge_ch = |w: &mut World, b: usize, ax: V3| {
+    let p = w.bodies[b].pos;
+    let j = Joint::hinge(&w.bodies, chassis, b, p, ax);
+    w.add_joint(j);
+  };
+  for &b in [fly, input, lay, main].iter() {
+    hinge_ch(w, b, ex);
+  }
+  for &b in free.iter() {
+    hinge_ch(w, b, ex);
+  }
+  hinge_ch(w, carrier, ey);
+  hinge_ch(w, side[0], ey);
+  hinge_ch(w, side[1], ey);
+  for &b in pin.iter() {
+    let p = w.bodies[b].pos;
+    let j = Joint::hinge(&w.bodies, carrier, b, p, ex);
+    w.add_joint(j);
+  }
+
+  // clutch and gear train
+  let j = Joint::lock(&w.bodies, fly, input, NONE, ex, ex, 0.0);
+  let clutch_j = w.add_joint(j);
+  let mesh = |w: &mut World,
+              a: usize,
+              b: usize,
+              c: usize,
+              ax: V3,
+              bx: V3,
+              ra: f64,
+              rb: f64| {
+    let j = Joint::gear(&w.bodies, a, b, c, ax, bx, ra, rb);
+    w.add_joint(j);
+  };
+  mesh(w, input, lay, chassis, ex, ex, t.input, t.lay_in);
+  let mut sel_j = [0usize; 6];
+  for g in 0..6 {
+    // reverse runs through an idler: same sense instead of opposite
+    let teeth = if g == 5 { -t.free[g] } else { t.free[g] };
+    mesh(w, lay, free[g], chassis, ex, ex, t.lay[g], teeth);
+    let j = Joint::lock(&w.bodies, free[g], main, NONE, ex, ex, 0.0);
+    sel_j[g] = w.add_joint(j);
+  }
+  // final drive: pinion on the main shaft, ring on the carrier
+  mesh(w, main, carrier, chassis, ex, -ey, t.pinion, t.ring);
+  // bevel differential
+  for (ks, s) in side.iter().enumerate() {
+    for (kp, p) in pin.iter().enumerate() {
+      let sg = match (ks, kp) {
+        (0, 0) | (1, 1) => 1.0,
+        _ => -1.0,
+      };
+      mesh(w, *s, *p, carrier, ey, ex, t.side, sg * t.dpin);
+    }
+  }
+  let j =
+    Joint::lock(&w.bodies, side[0], side[1], NONE, ey, ey, spec.lsd_preload);
+  let lsd_j = w.add_joint(j);
+  DriveTrain {
+    fly,
+    input,
+    lay,
+    main,
+    free,
+    carrier,
+    side,
+    pin,
+    clutch_j,
+    sel_j,
+    lsd_j,
+  }
+}
+
 /// All that is drawn rigidly on the chassis, as triangles in its frame:
 /// the model's own meshes at their drawn pose, then the drive line
 /// cylinders. A cylinder looks the same however it has spun, so they ride
@@ -353,7 +645,7 @@ fn chassis_surface(
   out
 }
 
-fn add_shaft(
+pub(crate) fn add_shaft(
   w: &mut World,
   name: &str,
   pos: V3,
@@ -409,8 +701,15 @@ impl Car {
       synced: true,
       spec: CarSpec::default(),
       ctl: Controls::default(),
+      bar: None,
+      crank: None,
+      brakes: None,
       arm_pts: vec![],
       wind: crate::env::Wind::calm(),
+      look: None,
+      clutch: None,
+      gearbox: None,
+      damper: None,
     }
   }
 
@@ -437,10 +736,8 @@ impl Car {
       origin,
       q: Q::from_axis_angle(V3::Z, yaw),
     };
-    let qx = f.q.mul(Q::from_axis_angle(V3::Y, FRAC_PI_2));
     let qy = f.q.mul(Q::from_axis_angle(V3::X, -FRAC_PI_2));
     let (ex, ey, ez) = (f.d(V3::X), f.d(V3::Y), f.d(V3::Z));
-    let t = spec.tooth.clone();
 
     // no collision shape: the chassis meets the ground only through points
     // on its visible surfaces, added further down
@@ -449,108 +746,34 @@ impl Car {
       .with_mass(540.0, v3(120.0, 560.0, 600.0));
     let chassis = w.add_body(ch);
     let shaft_z = 0.24;
-
-    // engine rotating assembly, clutch, shafts
-    let fly = add_shaft(w, "flywheel", f.p(0.75, 0.0, 0.30), qx, 25.0, 0.12);
-    let input = add_shaft(w, "input", f.p(-0.2, 0.0, 0.30), qx, 8.0, 0.010);
-    let lay = add_shaft(w, "lay", f.p(-1.05, 0.07, shaft_z), qx, 5.0, 0.004);
-    let main =
-      add_shaft(w, "main", f.p(-1.05, 0.0, shaft_z), qx, 4.0, 0.003);
-    let mut free = [0usize; 6];
-    for g in 0..6 {
-      let p = f.p(-1.05 + 0.03 * (g as f64 - 2.5), 0.0, shaft_z);
-      free[g] = add_shaft(w, &format!("gear{}", g + 1), p, qx, 0.6, 0.0015);
-    }
-    let carrier =
-      add_shaft(w, "carrier", f.p(-1.30, 0.0, shaft_z), qy, 9.0, 0.04);
-    let mut side = [0usize; 2];
-    let mut pin = [0usize; 2];
-    for (k, sy) in [1.0, -1.0].iter().enumerate() {
-      side[k] = add_shaft(
-        w,
-        if k == 0 { "side_l" } else { "side_r" },
-        f.p(-1.30, 0.12 * sy, shaft_z),
-        qy,
-        1.5,
-        0.004,
-      );
-    }
-    for (k, sx) in [1.0, -1.0].iter().enumerate() {
-      pin[k] = add_shaft(
-        w,
-        if k == 0 { "dpin1" } else { "dpin2" },
-        f.p(-1.30 + 0.05 * sx, 0.0, shaft_z),
-        qx,
-        0.3,
-        0.0004,
-      );
-    }
-    // hinge everything to the chassis on its axis
-    let hinge_ch = |w: &mut World, b: usize, ax: V3| {
-      let p = w.bodies[b].pos;
-      let j = Joint::hinge(&w.bodies, chassis, b, p, ax);
-      w.add_joint(j);
+    let at = |x: f64, y: f64, z: f64| v3(x, y, z);
+    let layout = DriveLayout {
+      fly: at(0.75, 0.0, 0.30),
+      input: at(-0.2, 0.0, 0.30),
+      lay: at(-1.05, 0.07, shaft_z),
+      main: at(-1.05, 0.0, shaft_z),
+      free: std::array::from_fn(|g| {
+        at(-1.05 + 0.03 * (g as f64 - 2.5), 0.0, shaft_z)
+      }),
+      carrier: at(-1.30, 0.0, shaft_z),
+      side: [at(-1.30, 0.12, shaft_z), at(-1.30, -0.12, shaft_z)],
+      pin: [at(-1.25, 0.0, shaft_z), at(-1.35, 0.0, shaft_z)],
+      fly_mass: 25.0,
+      fly_inertia: 0.12,
     };
-    for &b in [fly, input, lay, main].iter() {
-      hinge_ch(w, b, ex);
-    }
-    for &b in free.iter() {
-      hinge_ch(w, b, ex);
-    }
-    hinge_ch(w, carrier, ey);
-    hinge_ch(w, side[0], ey);
-    hinge_ch(w, side[1], ey);
-    for &b in pin.iter() {
-      let p = w.bodies[b].pos;
-      let j = Joint::hinge(&w.bodies, carrier, b, p, ex);
-      w.add_joint(j);
-    }
-
-    // clutch and gear train
-    let j = Joint::lock(&w.bodies, fly, input, NONE, ex, ex, 0.0);
-    let clutch_j = w.add_joint(j);
-    let mesh = |w: &mut World,
-                a: usize,
-                b: usize,
-                c: usize,
-                ax: V3,
-                bx: V3,
-                ra: f64,
-                rb: f64| {
-      let j = Joint::gear(&w.bodies, a, b, c, ax, bx, ra, rb);
-      w.add_joint(j);
-    };
-    mesh(w, input, lay, chassis, ex, ex, t.input, t.lay_in);
-    let mut sel_j = [0usize; 6];
-    for g in 0..6 {
-      // reverse runs through an idler: same sense instead of opposite
-      let teeth = if g == 5 { -t.free[g] } else { t.free[g] };
-      mesh(w, lay, free[g], chassis, ex, ex, t.lay[g], teeth);
-      let j = Joint::lock(&w.bodies, free[g], main, NONE, ex, ex, 0.0);
-      sel_j[g] = w.add_joint(j);
-    }
-    // final drive: pinion on the main shaft, ring on the carrier
-    mesh(w, main, carrier, chassis, ex, -ey, t.pinion, t.ring);
-    // bevel differential
-    for (ks, s) in side.iter().enumerate() {
-      for (kp, p) in pin.iter().enumerate() {
-        let sg = match (ks, kp) {
-          (0, 0) | (1, 1) => 1.0,
-          _ => -1.0,
-        };
-        mesh(w, *s, *p, carrier, ey, ex, t.side, sg * t.dpin);
-      }
-    }
-    let j = Joint::lock(
-      &w.bodies,
-      side[0],
-      side[1],
-      NONE,
-      ey,
-      ey,
-      spec.lsd_preload,
-    );
-    let lsd_j = w.add_joint(j);
+    let DriveTrain {
+      fly,
+      input,
+      lay,
+      main,
+      free,
+      carrier,
+      side,
+      pin,
+      clutch_j,
+      sel_j,
+      lsd_j,
+    } = drive_train(w, &f, chassis, &spec, &layout);
 
     // four corners
     let mut wheel = [0usize; 4];
@@ -699,7 +922,8 @@ impl Car {
         arm_lo[k] = strut;
         arm_hi[k] = strut;
         lo_edge[k] = (t_top, ub);
-        let j = Joint::hinge(&w.bodies, chassis, strut, t_top, f.q.rot(V3::X));
+        let j =
+          Joint::hinge(&w.bodies, chassis, strut, t_top, f.q.rot(V3::X));
         w.add_joint(j);
         let axis = t_top - ub;
         let j = Joint::slider(&w.bodies, strut, upright[k], ub, axis);
@@ -936,8 +1160,15 @@ impl Car {
       synced: true,
       spec,
       ctl: Controls::default(),
+      bar: None,
+      crank: None,
+      brakes: None,
       arm_pts,
       wind: crate::env::Wind::calm(),
+      look: None,
+      clutch: None,
+      gearbox: None,
+      damper: None,
     }
   }
 
@@ -1032,32 +1263,69 @@ impl Car {
       let b = &mut w.bodies[self.chassis];
       let rel = b.vel - wv;
       let q = 0.5 * 1.2;
-      b.force -= rel * (q * 0.73 * rel.len());
+      b.force -= rel * (q * self.spec.cd_area * rel.len());
       let fwd = b.rot.rot(V3::X);
       let left = b.rot.rot(V3::Y);
       let (u, vy) = (rel.dot(fwd), rel.dot(left));
       // side force opposes the lateral relative velocity, ~1.5 m^2 * slope
       let beta = vy.atan2(u.abs().max(5.0));
-      let fs = -q * (u * u + vy * vy) * 1.5 * beta.sin();
+      let fs = -q * (u * u + vy * vy) * self.spec.side_area * beta.sin();
       let f = left * fs;
-      let cp = b.rot.rot(v3(-0.25, 0.0, 0.15));
+      let cp = b.rot.rot(self.spec.side_at);
       b.force += f;
       b.torque += cp.cross(f);
+      if let Some(grip) = self.crank {
+        let left = w.bodies[self.chassis].rot.rot(V3::Y);
+        let handle = &mut w.bodies[grip.body];
+        let arm = handle.rot.rot(grip.at);
+        let across = (wv - handle.point_vel(arm)).dot(left);
+        let push = left * (q * grip.drag_area * across * across.abs());
+        handle.force += push;
+        handle.torque += arm.cross(push);
+      }
     }
-    w.element::<Engine>(self.engine_el).throttle = ctl.throttle;
-    // clutch plate capacity falls off with pedal travel
-    let e = clamp(1.0 - ctl.clutch, 0.0, 1.0);
-    let cap = self.spec.clutch_torque * e * e;
-    self.lock_torque(w, self.clutch_j, cap);
-    // brakes with a front bias
+    let open = self.spec.opening(ctl.throttle);
+    w.element::<Engine>(self.engine_el).throttle = open;
+    if let Some(mut clutch) = self.clutch.take() {
+      // the new car's clutch control is the driver's foot: see clutch.rs
+      let ch = &w.bodies[self.chassis];
+      let (velocity, turn) = (ch.vel, ch.rot);
+      let (hold, drag) =
+        clutch.step(ctl.clutch, w.gravity, velocity, turn, dt);
+      w.joints[self.clutch_j].set_friction(hold, drag);
+      self.clutch = Some(clutch);
+    } else {
+      // clutch plate capacity falls off with pedal travel
+      let e = clamp(1.0 - ctl.clutch, 0.0, 1.0);
+      let cap = self.spec.clutch_torque * e * e;
+      self.lock_torque(w, self.clutch_j, cap);
+    }
+    // the new car's brake control is the driver's foot, and the parts do
+    // the rest: see brakes.rs
+    if let Some(mut brakes) = self.brakes.take() {
+      let ch = &w.bodies[self.chassis];
+      let (velocity, turn) = (ch.vel, ch.rot);
+      let held =
+        brakes.step(ctl.brake, ctl.handbrake, w.gravity, velocity, turn, dt);
+      for k in 0..4 {
+        self.lock_torque(w, self.brake_j[k], held[k]);
+      }
+      self.brakes = Some(brakes);
+    }
+    // the old car: brake torques straight from the control, a front bias
     let b = clamp(ctl.brake, 0.0, 1.0);
-    for k in 0..4 {
+    for k in 0..if self.brakes.is_some() { 0 } else { 4 } {
       let tmax = if k < 2 {
         self.spec.brake_front
       } else {
         self.spec.brake_rear
       };
-      self.lock_torque(w, self.brake_j[k], b * tmax);
+      let hand = if k < 2 {
+        0.0
+      } else {
+        clamp(ctl.handbrake, 0.0, 1.0) * self.spec.handbrake
+      };
+      self.lock_torque(w, self.brake_j[k], b * tmax + hand);
     }
     // steering wheel angle target
     let tgt = clamp(ctl.steer, -1.0, 1.0) * self.spec.max_steer_wheel;
@@ -1066,7 +1334,16 @@ impl Car {
         s.target = tgt;
       }
     }
-    self.shift(w, ctl.gear, dt);
+    match self.gearbox {
+      Some(el) => {
+        // the new car's gear control is the driver's hand on the lever
+        let gearbox = w.element::<crate::gearbox::Gearbox>(el);
+        gearbox.want(ctl.gear, dt);
+        self.engaged = gearbox.gear();
+        self.synced = self.engaged == ctl.gear;
+      }
+      None => self.shift(w, ctl.gear, dt),
+    }
   }
 
   /// Selector: friction cone first, rigid dogs once speeds match

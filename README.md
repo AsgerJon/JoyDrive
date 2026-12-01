@@ -11,11 +11,128 @@ Rust physics core (`core/`), Blender car (`assets/`), Godot 4 front end
     ./target/release/serve 7878 0      # 0 car, 1 jenga, 2 balls, 3 dice
     # then open godot/ in Godot 4.4 and press F5
 
+The car is the new bare one; add `old` after the scene number for the
+earlier painted car. Most sections below describe that earlier car.
+
+## The new car
+
+A bare front engined car with a transaxle, designed by a second Claude
+session ("Richy"). `core/src/naked.rs` puts it together from the files in
+`godot/naked/`: the drawn model, which the front end also loads, the rig
+(hardpoints, how each part moves, every part's mass and inertia, and the
+spring, damper, anti-roll bar, brake and clutch line figures), the weight
+table, and the clutch's and the gearbox's own specs.
+
+- The driver and passenger are drawn, so they weigh. No fuel is carried.
+- The ground meets the drawn frame, figures, wishbones, carriers, wheels
+  and links.
+- A link or damper has no body of its own: each end carries half its
+  weight. The anti-roll bar's arms are worked out from the linkage, as
+  light bodies they gave way in the solver's soft joints.
+- Pedals, linkages, gear lever, gauges and the driver's limbs move as the
+  rig's "motion" for each says, to the eye only: they weigh and meet the
+  ground where they are drawn. Limbs are posed as the designer's
+  `controls.py` does, from the figures in the rig. The right hand goes to
+  the knob for a gear change and to the handbrake while it is pulled; when
+  it goes is this front end's choice. The oil, water and fuel needles rest
+  at zero, and nobody works the starters.
+- The starting handle swings free on its shaft as a body of its own, damped
+  as the rig says, with the air pushing its grip. It meets the ground where
+  it hangs at rest.
+- The brakes work through their parts (`core/src/brakes.rs`): your foot on
+  the drawn pedal, the pushrod, the master cylinder, the caliper pistons
+  and the pads' friction on the discs. Only the hydraulic line is magic: it
+  carries the pressure to every caliper at once and keeps the fluid's
+  volume. The handbrake is a lever, a cable that only pulls and the same
+  rear pads; it is a fly-off lever with a return spring. The foot pushes
+  with the design's 600 N at most and the hand pulls with 340 N. At full
+  pedal the front wheels lock first, and it stops from 150 km/h in 92 m.
+  Pad grip does not change with heat. The handbrake cable is the owner's
+  other magic: in an ideal sleeve it has no free play, so its lever stops
+  6 degrees on, where the pads are pressed. The dampings are assumed.
+- The clutch works through its parts too (`core/src/clutch.rs`): the foot on
+  the pedal, pushrod, master cylinder, the same magic for its line, the
+  slave cylinder, fork, release bearing and levers, which pull the pressure
+  plate off against nine coil springs. What the disc can carry is friction:
+  the springs' clamp times the facings' grip, more while it holds than while
+  it slips. The facings are drawn rigid, so the clamp falls with the foot's
+  force and the pedal hardly moves until the plate lifts.
+- The disc drives its hub through a torsion damper, and the two are bodies
+  of their own. Six coil springs wind up 1255 N m for each radian the hub
+  turns against the disc; friction washers hold 4.5 N m against that turn;
+  stops meet it 8 degrees either way, where the springs carry 175 N m. A
+  stop pushes and does not pull, and takes what arrives at it moving. The
+  springs' torque is taken from the twist at each substep's start, which
+  in this core keeps a swing's energy; a stop that carries is solved with
+  the gear train, so the light hub does not give under it.
+- Every shaft and gear of the drive line is a body with the mass and
+  inertia it is drawn with: crank and flywheel, fan, the clutch's disc and
+  its hub, propeller shaft, the gearbox's input and output shafts, five
+  gears free on the output, the reverse idler, the differential's carrier
+  and side gears.
+  Gears in mesh, dogs in mesh and the open differential are solved all at
+  once, as rigid as teeth are.
+- Gears are changed by the driver's hand on the lever, through a dog-leg
+  gate: R 2 4 over 1 3 5 (`core/src/gearbox.rs`). The hand's push moves a
+  sleeve along its rail. The sleeve meets a brass ring, whose cone drags
+  the gear to the shaft's speed and blocks the sleeve until then; the dogs'
+  chamfers turn the gear to let the teeth in. So a change takes the time
+  the cone needs: about 0.3 s from first to second at 7000 rpm with a 150 N
+  shove. Pulling out of gear under load needs the dogs' friction beaten.
+  Reverse has no synchromesh: it clashes unless the car and the input shaft
+  stand still, and the hand stops the shaft on first's cone before going
+  for it. The hand's shove, its speed across the gate and its time from
+  the wheel to the knob are assumed.
+- The clutch's and gearbox's parts are drawn where the mechanisms have
+  them: pedal, bearing, fork, pressure plate, lever, rails, sleeves, idler,
+  rocker and spiders. The gear lever's foot is a ball in the socket of a
+  crank arm on the shift shaft: along the gate it slides the shaft, the rod
+  and the gearbox's selector, and across the gate it turns them, the
+  selector's finger to the next rail's jaw. The shift keys go with a sleeve
+  as far as its ring. The lift of the clutch's levers and springs is not
+  drawn.
+- Hubs are plain hinges (the model draws no bearing balls).
+- The engine's torque and the drag are the designer's stand ins. Figures
+  that nobody has given are in the module `assumed`: among them the travel
+  stops, the driver's shove on the gear knob and the autopilot's pace. The
+  tyres' grip is a stand in too.
+- The scripted driver (Auto and Assist) slips the clutch at a standing
+  start to hold the engine near 5200 rpm, waits for each gear to go in, and
+  knows where the clutch bites.
+- The autopilot was made for the old car and goes for 93 % of the planned
+  speeds. On an earlier drop of this car it left the road at 97 %.
+
+`core/target/release/nakedcheck` compares the weights with the tables, the
+stance, linkages and roll stiffness with the designer's figures, and tests
+steering, stops, anti-roll bar, starting, braking and the handbrake. Add
+`handling` to corner and brake it hard, and `lap` to drive a lap.
+`core/target/release/drivecheck` tests the drive line: the turning parts'
+inertias against the designer's sums, a friction face, the disc's damper
+(springs, washers, stops, and that a swing keeps its energy), the clutch's
+fluid and the foot's work, each gear's cone against the time its torque
+gives, reverse, the open differential and the engine's reaction on the
+frame.
+`shiftlog` prints a standing start and its gear changes.
+`godot/test_controls.gd` checks the moving controls; see its top.
+
+In a steady corner on flat ground it holds 1.0 g. It rolls 4.3 degrees a
+g on its springs, where the design's figure is 3.2; on an earlier drop most
+of such a gap came from the wheels and carriers, which that figure seems to
+leave out. At full pedal from 150 km/h only the front wheels lock.
+
 ## Keys
 
 - 1 Auto (driver drives the lap), 2 Assist (driver shifts and works the
-  clutch, you steer and use pedals), 3 Manual (E/Q gears, C clutch)
-- W/S throttle and brake, A/D steer, L racing line
+  clutch, you steer and use pedals), 3 Manual (E/Q gears, C clutch). On the
+  new car E and Q ask the driver's hand for the next gear up or down, from
+  reverse through neutral to fifth: without the clutch down it will not
+  go in
+- W/S throttle and brake, A/D steer, L racing line, H handbrake (new car)
+- On the new car, N and B step the camera through its 136 parts, . and ,
+  through the separate pieces of the one chosen (the front left brake
+  caliper is the first piece of the first part), and a click picks the piece
+  under the mouse. Drag and the wheel orbit and zoom; V goes back to the
+  whole car
 - Drag with the mouse to orbit the car, from above down to underneath it;
   ground between the camera and the car turns see-through. The wheel zooms,
   V or the middle button goes back to the chase view

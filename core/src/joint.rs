@@ -60,12 +60,37 @@ pub enum JKind {
     ra: f64,
     rb: f64,
   },
-  /// Torque limited lock of the spin of a and b about their axes
+  /// Torque limited lock of the spin of a and b about their axes. With a
+  /// kinetic limit it is a dry friction face: it holds up to max_torque,
+  /// and once it has let go it drags with the kinetic limit until the two
+  /// turn together again
   Lock {
     c: usize,
     axa: V3,
     axb: V3,
     max_torque: f64,
+    kinetic: Option<f64>,
+    slipping: bool,
+    /// The limit the last substep was solved with
+    bound: f64,
+  },
+  /// Open differential: a is the carrier, b and c the side gears, and
+  /// 2 wa.axa = wb.axb + wc.axc. The sides share its torque equally
+  Differential {
+    c: usize,
+    axa: V3,
+    axb: V3,
+    axc: V3,
+  },
+  /// Stops to the turn of b against a about one axis: b may turn `travel`
+  /// either way from where the two were joined, and there a stop meets it.
+  /// A stop pushes and does not pull, and what arrives at it moving loses
+  /// that speed
+  Stops {
+    axa: V3,
+    axb: V3,
+    travel: f64,
+    rest: Q,
   },
   /// Rack a along axa, pinion b about axb, reference c
   RackPinion {
@@ -76,6 +101,22 @@ pub enum JKind {
   },
 }
 
+/// What makes a spring and damper joint a real coil over unit: its coil can
+/// push but not pull, as it leaves its seat past its free length, and a
+/// rubber stops the unit at each end of its travel. The joint's own damping
+/// is that of the unit shortening
+#[derive(Clone, Copy, Debug)]
+pub struct Coil {
+  /// Damping as the unit lengthens
+  pub rebound: f64,
+  /// Shortest and longest the unit gets before a stop meets it
+  pub shortest: f64,
+  pub longest: f64,
+  /// Stiffness and damping of either stop
+  pub stop_k: f64,
+  pub stop_c: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Joint {
   pub a: usize,
@@ -83,6 +124,28 @@ pub struct Joint {
   pub imp: [f64; 8],
   pub kind: JKind,
   pub enabled: bool,
+  /// Only for a Rod with a spring
+  pub coil: Option<Coil>,
+  /// Its rows are solved all at once with the world's other exact rows:
+  /// for gears in mesh, and for a Lock only while its limit is RIGID
+  pub exact: bool,
+}
+
+/// The torque limit of a Lock that is to hold whatever comes, as dogs in
+/// mesh do
+pub const RIGID: f64 = 1.0e7;
+
+/// How far b has turned against a about b's own axis `axb`, rad, from
+/// where their turns differed by `rest`
+pub fn twist(bs: &[Body], a: usize, b: usize, rest: Q, axb: V3) -> f64 {
+  let on = rest.conj().mul(bs[a].rot.conj().mul(bs[b].rot));
+  let along = v3(on.x, on.y, on.z).dot(axb);
+  // the short way round
+  if on.w < 0.0 {
+    2.0 * (-along).atan2(-on.w)
+  } else {
+    2.0 * along.atan2(on.w)
+  }
 }
 
 fn basis(u: V3) -> (V3, V3) {
@@ -98,6 +161,8 @@ impl Joint {
       imp: [0.0; 8],
       kind,
       enabled: true,
+      coil: None,
+      exact: false,
     }
   }
 
@@ -238,6 +303,53 @@ impl Joint {
         axa: bs[a].rot.inv_rot(axis_a.norm()),
         axb: bs[b].rot.inv_rot(axis_b.norm()),
         max_torque,
+        kinetic: None,
+        slipping: false,
+        bound: max_torque,
+      },
+    )
+  }
+
+  /// An open differential: the carrier a turns as the mean of the side
+  /// gears b and c, all about one world axis
+  pub fn differential(
+    bs: &[Body],
+    carrier: usize,
+    left: usize,
+    right: usize,
+    axis: V3,
+  ) -> Joint {
+    let u = axis.norm();
+    Joint::new(
+      carrier,
+      left,
+      JKind::Differential {
+        c: right,
+        axa: bs[carrier].rot.inv_rot(u),
+        axb: bs[left].rot.inv_rot(u),
+        axc: bs[right].rot.inv_rot(u),
+      },
+    )
+  }
+
+  /// Stops to the turn of b against a about a world axis, `travel` rad
+  /// either way from where they stand now
+  pub fn stops(
+    bs: &[Body],
+    a: usize,
+    b: usize,
+    axis: V3,
+    travel: f64,
+  ) -> Joint {
+    let u = axis.norm();
+    Joint::new(
+      a,
+      b,
+      JKind::Stops {
+        axa: bs[a].rot.inv_rot(u),
+        axb: bs[b].rot.inv_rot(u),
+        travel,
+        rest: bs[a].rot.conj().mul(bs[b].rot),
       },
     )
   }
@@ -276,6 +388,33 @@ impl Joint {
     }
   }
 
+  /// Make a Lock a dry friction face: what it holds, and what it drags
+  /// with while it slips
+  pub fn set_friction(&mut self, hold: f64, drag: f64) {
+    match &mut self.kind {
+      JKind::Lock {
+        max_torque,
+        kinetic,
+        ..
+      } => {
+        *max_torque = hold;
+        *kinetic = Some(drag);
+      }
+      _ => panic!("not a lock"),
+    }
+  }
+
+  /// Whether a Lock held in the last substep: it carried less than its
+  /// limit, so the two turned together
+  pub fn lock_holds(&self) -> bool {
+    match &self.kind {
+      JKind::Lock { bound, .. } => {
+        *bound > 0.0 && self.imp[0].abs() < *bound * (1.0 - 1.0e-9)
+      }
+      _ => panic!("not a lock"),
+    }
+  }
+
   /// Append the rows of this joint
   pub fn build(&mut self, ji: u32, bs: &[Body], h: f64, out: &mut Vec<Row>) {
     if !self.enabled {
@@ -289,8 +428,11 @@ impl Joint {
       r.owner = Owner::Joint(ji, k as u8);
       r
     };
+    let all = self.exact;
     let push = |r: Row, out: &mut Vec<Row>| {
       let mut r = r;
+      // a row with limits is never one of the exact ones
+      r.exact = all && r.lo == f64::NEG_INFINITY && r.hi == f64::INFINITY;
       if r.finish(bs) {
         out.push(r);
       }
@@ -419,7 +561,15 @@ impl Joint {
         let dist = d.len();
         let n = if dist > 1e-9 { d / dist } else { V3::Z };
         let kind = match spring {
-          Some((k, c)) => Soft::Spring(*k, *c),
+          Some((k, c)) => match self.coil {
+            Some(coil) => {
+              // a coil off its seat pushes no more; the damper still works
+              let k = if dist > *len { 0.0 } else { *k };
+              let apart = (bs[b].point_vel(rb) - bs[a].point_vel(ra)).dot(n);
+              Soft::Spring(k, if apart > 0.0 { coil.rebound } else { *c })
+            }
+            None => Soft::Spring(*k, *c),
+          },
           None => Soft::Joint,
         };
         let mut r = mk(0, kind);
@@ -427,6 +577,25 @@ impl Joint {
         r.set(1, b, n, rb.cross(n));
         r.c = dist - *len;
         push(r, out);
+        if let Some(coil) = self.coil {
+          // each stop pushes one way only: out when the unit is too short,
+          // in when it is too long
+          let ends = [
+            (1, 1.0, dist - coil.shortest),
+            (2, -1.0, coil.longest - dist),
+          ];
+          for (k, way, room) in ends {
+            if room < 0.0 {
+              let mut r = mk(k, Soft::Spring(coil.stop_k, coil.stop_c));
+              let m = n * way;
+              r.set(0, a, -m, -ra.cross(m));
+              r.set(1, b, m, rb.cross(m));
+              r.c = room;
+              r.lo = 0.0;
+              push(r, out);
+            }
+          }
+        }
       }
       JKind::Gear {
         c,
@@ -450,7 +619,25 @@ impl Joint {
         axa,
         axb,
         max_torque,
+        kinetic,
+        slipping,
+        bound,
       } => {
+        // a friction face lets go when it has had to carry all it can
+        // hold, and holds again once it carries less than it drags with
+        let carried = imp[0].abs();
+        if let Some(drag) = *kinetic {
+          if *slipping {
+            if carried < *bound * (1.0 - 1.0e-9) {
+              *slipping = false;
+            }
+          } else if *bound > 0.0 && carried >= *bound * (1.0 - 1.0e-12) {
+            *slipping = true;
+          }
+          *bound = if *slipping { drag } else { *max_torque };
+        } else {
+          *bound = *max_torque;
+        }
         let ua = bs[a].rot.rot(*axa);
         let ub = bs[b].rot.rot(*axb);
         let mut r = mk(0, Soft::Hard);
@@ -459,9 +646,57 @@ impl Joint {
         if *c != NONE {
           r.set(2, *c, V3::ZERO, -(ua - ub));
         }
-        r.lo = -*max_torque * h;
-        r.hi = *max_torque * h;
+        if *bound < RIGID {
+          r.lo = -*bound * h;
+          r.hi = *bound * h;
+        }
         push(r, out);
+      }
+      JKind::Differential { c, axa, axb, axc } => {
+        let ua = bs[a].rot.rot(*axa);
+        let ub = bs[b].rot.rot(*axb);
+        let uc = bs[*c].rot.rot(*axc);
+        let mut r = mk(0, Soft::Hard);
+        r.set(0, a, V3::ZERO, ua * 2.0);
+        r.set(1, b, V3::ZERO, -ub);
+        r.set(2, *c, V3::ZERO, -uc);
+        push(r, out);
+      }
+      JKind::Stops {
+        axa,
+        axb,
+        travel,
+        rest,
+      } => {
+        let ua = bs[a].rot.rot(*axa);
+        let ub = bs[b].rot.rot(*axb);
+        let turned = twist(bs, a, b, *rest, *axb);
+        for (k, way) in [(0usize, 1.0), (1, -1.0)] {
+          // how far b is from this stop. It may close that much in the
+          // substep and no more; past the stop, by rounding, it is
+          // brought back a fifth of the way each substep
+          let gap = *travel - way * turned;
+          let mut r = mk(k, Soft::Hard);
+          r.set(0, a, V3::ZERO, ua * way);
+          r.set(1, b, V3::ZERO, -ub * way);
+          r.tgt = if gap > 0.0 { -gap / h } else { -0.2 * gap / h };
+          if imp[k] < 0.0 {
+            // it pulled in the last substep, which a stop cannot: let go
+            r.acc = 0.0;
+            r.lo = 0.0;
+          } else if gap <= 0.0 {
+            // on the stop it is one of the rows solved all at once, so
+            // that a light part between heavy ones is held as rigidly
+            // as teeth in mesh. Should that solve make it pull, the next
+            // substep lets it go
+            r.exact = true;
+          } else {
+            r.lo = 0.0;
+          }
+          if r.finish(bs) {
+            out.push(r);
+          }
+        }
       }
       JKind::RackPinion { c, axa, axb, ratio } => {
         let u = bs[a].rot.rot(*axa);

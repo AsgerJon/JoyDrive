@@ -54,6 +54,15 @@ impl Contact {
 
 /// Anything that adds forces or analytic contacts each substep
 pub trait Element {
+  /// For an element that works joints: called first in each substep, with
+  /// what the joints carried in the last one still in them
+  fn govern(
+    &mut self,
+    _bodies: &mut [Body],
+    _joints: &mut [Joint],
+    _h: f64,
+  ) {
+  }
   fn pre_substep(&mut self, _bodies: &mut [Body], _h: f64) {}
   fn contacts(&mut self, _bodies: &[Body], _out: &mut Vec<Contact>) {}
   fn as_any(&mut self) -> &mut dyn Any;
@@ -80,6 +89,8 @@ pub struct World {
   analytic: Vec<Contact>,
   store: Vec<[f64; 3]>,
   rows: Vec<Row>,
+  /// The rows of this substep that are solved all at once
+  exact: Vec<usize>,
 }
 
 impl Default for World {
@@ -110,6 +121,7 @@ impl World {
       analytic: Vec::new(),
       store: Vec::new(),
       rows: Vec::new(),
+      exact: Vec::new(),
     }
   }
 
@@ -272,10 +284,14 @@ impl World {
       b.ang += b.inv_iw.mul_v(b.torque + b.storque) * h;
       // implicit gyroscopic term in the body frame
       let mut wl = b.rot.inv_rot(b.ang);
-      let iw = b.inertia.mul_el(wl);
+      let iw = b.spin_momentum(wl);
       let f = wl.cross(iw) * h;
       if f.len2() > 1e-24 {
-        let i = M3::diag(b.inertia);
+        let i = if b.skew == V3::ZERO {
+          M3::diag(b.inertia)
+        } else {
+          b.tensor()
+        };
         let j = i
           .add(&M3::skew(wl).mul_m(&i).scale(h))
           .sub(&M3::skew(iw).scale(h));
@@ -365,6 +381,83 @@ impl World {
         &mut self.rows,
       );
     }
+    self.exact.clear();
+    for (i, r) in self.rows.iter().enumerate() {
+      if r.exact && r.inv_k != 0.0 {
+        self.exact.push(i);
+      }
+    }
+  }
+
+  /// Solve the exact rows all at once. A train of gears has light wheels
+  /// between heavy ones, and rows taken one at a time pass a torque along
+  /// it only a little each visit: the train would wind up like a soft
+  /// shaft. Taken together they are rigid, as teeth in mesh are
+  fn solve_exact(&mut self) {
+    let n = self.exact.len();
+    if n == 0 {
+      return;
+    }
+    let mut m = vec![0.0f64; n * (n + 1)];
+    for (p, &ip) in self.exact.iter().enumerate() {
+      let rp = &self.rows[ip];
+      for (q, &iq) in self.exact.iter().enumerate() {
+        let rq = &self.rows[iq];
+        let mut k = 0.0;
+        for i in 0..3 {
+          for j in 0..3 {
+            if rp.b[i] == NONE || rp.b[i] != rq.b[j] {
+              continue;
+            }
+            let bd = &self.bodies[rp.b[i]];
+            k += bd.inv_m * rp.jl[i].dot(rq.jl[j])
+              + rp.ja[i].dot(bd.inv_iw.mul_v(rq.ja[j]));
+          }
+        }
+        m[p * (n + 1) + q] = k;
+      }
+      m[p * (n + 1) + n] = -rp.cdot(&self.bodies);
+    }
+    // elimination with partial pivoting
+    let w = n + 1;
+    for c in 0..n {
+      let mut best = c;
+      for r in c + 1..n {
+        if m[r * w + c].abs() > m[best * w + c].abs() {
+          best = r;
+        }
+      }
+      assert!(
+        m[best * w + c].abs() > 1.0e-12,
+        "the exact rows tie the same bodies twice"
+      );
+      if best != c {
+        for k in 0..w {
+          m.swap(c * w + k, best * w + k);
+        }
+      }
+      for r in c + 1..n {
+        let f = m[r * w + c] / m[c * w + c];
+        if f != 0.0 {
+          for k in c..w {
+            m[r * w + k] -= f * m[c * w + k];
+          }
+        }
+      }
+    }
+    let mut x = vec![0.0f64; n];
+    for r in (0..n).rev() {
+      let mut s = m[r * w + n];
+      for k in r + 1..n {
+        s -= m[r * w + k] * x[k];
+      }
+      x[r] = s / m[r * w + r];
+    }
+    for (p, &ip) in self.exact.iter().enumerate() {
+      self.rows[ip].acc += x[p];
+      let row = self.rows[ip];
+      row.apply(&mut self.bodies, x[p]);
+    }
   }
 
   fn write_back(&mut self, h: f64) {
@@ -438,6 +531,9 @@ impl World {
     let mut elements = std::mem::take(&mut self.elements);
     for _ in 0..n {
       for e in elements.iter_mut() {
+        e.govern(&mut self.bodies, &mut self.joints, h);
+      }
+      for e in elements.iter_mut() {
         e.pre_substep(&mut self.bodies, h);
       }
       self.integrate_velocities(h);
@@ -458,14 +554,20 @@ impl World {
       }
       for _ in 0..self.iters {
         for i in 0..self.rows.len() {
-          solve_row(&mut self.rows, i, &mut self.bodies, true, &sp);
+          if !self.rows[i].exact {
+            solve_row(&mut self.rows, i, &mut self.bodies, true, &sp);
+          }
         }
+        self.solve_exact();
       }
       self.integrate_positions(h);
       for _ in 0..self.iters {
         for i in 0..self.rows.len() {
-          solve_row(&mut self.rows, i, &mut self.bodies, false, &sp);
+          if !self.rows[i].exact {
+            solve_row(&mut self.rows, i, &mut self.bodies, false, &sp);
+          }
         }
+        self.solve_exact();
       }
       self.write_back(h);
     }

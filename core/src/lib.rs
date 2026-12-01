@@ -1,10 +1,13 @@
 //! simcore: a small honest rigid body engine for the driving game
 pub mod bearing;
 pub mod body;
+pub mod brakes;
+pub mod clutch;
 pub mod car;
 pub mod collide;
 pub mod driver;
 pub mod env;
+pub mod gearbox;
 pub mod glb;
 pub mod ground_wire;
 pub mod joint;
@@ -12,6 +15,7 @@ pub mod json;
 pub mod link_contact;
 pub mod math;
 pub mod mesh_contact;
+pub mod naked;
 pub mod point_tree;
 pub mod rim_contact;
 pub mod row;

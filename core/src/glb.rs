@@ -56,9 +56,9 @@ impl Glb {
     let node = &nodes[me];
     assert!(node.opt("matrix").is_none(), "node matrix not supported");
     let list = |key: &str, d: &[f64]| -> Vec<f64> {
-      node.opt(key).map_or(d.to_vec(), |v| {
-        v.arr().iter().map(Json::num).collect()
-      })
+      node
+        .opt(key)
+        .map_or(d.to_vec(), |v| v.arr().iter().map(Json::num).collect())
     };
     let t = list("translation", &[0.0, 0.0, 0.0]);
     let r = list("rotation", &[0.0, 0.0, 0.0, 1.0]);
@@ -71,9 +71,8 @@ impl Glb {
       z: r[2],
     }
     .normalized();
-    let place = |p: V3| {
-      v3(t[0], t[1], t[2]) + q.rot(p.mul_el(v3(s[0], s[1], s[2])))
-    };
+    let place =
+      |p: V3| v3(t[0], t[1], t[2]) + q.rot(p.mul_el(v3(s[0], s[1], s[2])));
     self
       .mesh_triangles(name)
       .into_iter()
@@ -84,7 +83,7 @@ impl Glb {
   /// Triangles of a node's mesh in its own frame, the node transform left
   /// out: how the front end uses a mesh that it places itself
   pub fn mesh_triangles(&self, name: &str) -> Vec<[V3; 3]> {
-    self.triangles_of(name, None)
+    self.triangles_of(name, &|_| true)
   }
 
   /// The same, of the parts painted with one material only
@@ -93,20 +92,91 @@ impl Glb {
     name: &str,
     material: &str,
   ) -> Vec<[V3; 3]> {
-    self.triangles_of(name, Some(material))
+    self.triangles_of(name, &|own| own == material)
   }
 
-  fn triangles_of(&self, name: &str, only: Option<&str>) -> Vec<[V3; 3]> {
+  /// Where a node and the nodes it hangs from put a point of its mesh, in
+  /// the file's own frame
+  fn placed(&self, i: usize, p: V3) -> V3 {
+    let nodes = self.head.get("nodes").arr();
+    let node = &nodes[i];
+    assert!(node.opt("matrix").is_none(), "node matrix not supported");
+    let list = |key: &str, d: &[f64]| -> Vec<f64> {
+      node
+        .opt(key)
+        .map_or(d.to_vec(), |v| v.arr().iter().map(Json::num).collect())
+    };
+    let t = list("translation", &[0.0, 0.0, 0.0]);
+    let r = list("rotation", &[0.0, 0.0, 0.0, 1.0]);
+    let s = list("scale", &[1.0, 1.0, 1.0]);
+    let q = Q {
+      w: r[3],
+      x: r[0],
+      y: r[1],
+      z: r[2],
+    }
+    .normalized();
+    let here = v3(t[0], t[1], t[2]) + q.rot(p.mul_el(v3(s[0], s[1], s[2])));
+    let parent = nodes.iter().position(|n| {
+      n.opt("children")
+        .is_some_and(|c| c.arr().iter().any(|k| k.index() == i))
+    });
+    match parent {
+      Some(up) => self.placed(up, here),
+      None => here,
+    }
+  }
+
+  /// For a Y up file of a car: the triangles of a node's own mesh where the
+  /// file puts them, parents counted, in the car's frame (X forward, Y left,
+  /// Z up). Only the parts whose material passes keep are given; a part
+  /// with no material is offered as ""
+  pub fn car_triangles(
+    &self,
+    name: &str,
+    keep: &dyn Fn(&str) -> bool,
+  ) -> Vec<[V3; 3]> {
+    let me = self.node_index(name);
+    self
+      .triangles_of(name, keep)
+      .into_iter()
+      .map(|t| {
+        t.map(|p| {
+          let w = self.placed(me, p);
+          v3(w.x, -w.z, w.y)
+        })
+      })
+      .collect()
+  }
+
+  /// Names of the nodes that have a mesh
+  pub fn mesh_nodes(&self) -> Vec<String> {
+    self
+      .head
+      .get("nodes")
+      .arr()
+      .iter()
+      .filter(|n| n.opt("mesh").is_some())
+      .map(|n| n.get("name").text().to_string())
+      .collect()
+  }
+
+  fn triangles_of(
+    &self,
+    name: &str,
+    keep: &dyn Fn(&str) -> bool,
+  ) -> Vec<[V3; 3]> {
     let node = &self.head.get("nodes").arr()[self.node_index(name)];
     let mesh = &self.head.get("meshes").arr()[node.get("mesh").index()];
     let mut out = Vec::new();
     for prim in mesh.get("primitives").arr() {
-      if let Some(want) = only {
-        let materials = self.head.get("materials").arr();
-        let own = &materials[prim.get("material").index()];
-        if own.get("name").text() != want {
-          continue;
-        }
+      let material = prim.opt("material").map_or("", |m| {
+        self.head.get("materials").arr()[m.index()]
+          .get("name")
+          .text()
+      });
+      if !keep(material) {
+        continue;
       }
       let mode = prim.opt("mode").map_or(4, Json::index);
       assert!(mode == 4, "only triangle lists are supported");

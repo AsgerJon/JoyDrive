@@ -52,8 +52,13 @@ pub struct Body {
   pub ang: V3,
   pub mass: f64,
   pub inertia: V3,
+  /// Off diagonal parts of the inertia tensor in the body's frame: the xy,
+  /// xz and yz elements. Zero when the body's axes are principal axes
+  pub skew: V3,
   pub inv_m: f64,
   pub inv_i: V3,
+  /// Inverse of the whole tensor, used when skew is not zero
+  inv_skewed: M3,
   pub inv_iw: M3,
   pub force: V3,
   pub torque: V3,
@@ -81,8 +86,10 @@ impl Body {
       ang: V3::ZERO,
       mass: 0.0,
       inertia: V3::ZERO,
+      skew: V3::ZERO,
       inv_m: 0.0,
       inv_i: V3::ZERO,
+      inv_skewed: M3::ZERO,
       inv_iw: M3::ZERO,
       force: V3::ZERO,
       torque: V3::ZERO,
@@ -106,6 +113,8 @@ impl Body {
   pub fn set_mass(&mut self, mass: f64, inertia: V3) {
     self.mass = mass;
     self.inertia = inertia;
+    self.skew = V3::ZERO;
+    self.inv_skewed = M3::ZERO;
     if mass > 0.0 {
       self.inv_m = 1.0 / mass;
       self.inv_i = v3(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z);
@@ -114,6 +123,47 @@ impl Body {
       self.inv_i = V3::ZERO;
     }
     self.update_inv_iw();
+  }
+
+  /// Mass and the whole inertia tensor about the centre of mass, in the
+  /// body's frame. The off diagonal elements are the tensor's own, that is
+  /// minus the products of inertia
+  pub fn with_tensor(mut self, mass: f64, t: M3) -> Body {
+    let r = &t.r;
+    for (i, j) in [(0, 1), (0, 2), (1, 2)] {
+      assert!((r[i][j] - r[j][i]).abs() < 1.0e-9, "tensor not symmetric");
+    }
+    let minor = r[0][0] * r[1][1] - r[0][1] * r[0][1];
+    let det = r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[1][2])
+      - r[0][1] * (r[0][1] * r[2][2] - r[1][2] * r[0][2])
+      + r[0][2] * (r[0][1] * r[1][2] - r[1][1] * r[0][2]);
+    assert!(
+      mass > 0.0 && r[0][0] > 0.0 && minor > 0.0 && det > 0.0,
+      "body {}: no real body has mass {mass} and tensor {r:?}",
+      self.name
+    );
+    self.set_mass(mass, v3(r[0][0], r[1][1], r[2][2]));
+    self.skew = v3(r[0][1], r[0][2], r[1][2]);
+    self.inv_skewed = t.inverse();
+    self.update_inv_iw();
+    self
+  }
+
+  /// The inertia tensor in the body's frame
+  pub fn tensor(&self) -> M3 {
+    let (d, s) = (self.inertia, self.skew);
+    M3 {
+      r: [[d.x, s.x, s.y], [s.x, d.y, s.z], [s.y, s.z, d.z]],
+    }
+  }
+
+  /// The tensor times a spin given in the body's frame
+  pub fn spin_momentum(&self, w: V3) -> V3 {
+    if self.skew == V3::ZERO {
+      self.inertia.mul_el(w)
+    } else {
+      self.tensor().mul_v(w)
+    }
   }
 
   pub fn with_rot(mut self, q: Q) -> Body {
@@ -129,7 +179,12 @@ impl Body {
 
   pub fn update_inv_iw(&mut self) {
     let r = self.rot.to_m3();
-    self.inv_iw = r.mul_m(&M3::diag(self.inv_i)).mul_m(&r.transpose());
+    let own = if self.skew == V3::ZERO || self.inv_m == 0.0 {
+      M3::diag(self.inv_i)
+    } else {
+      self.inv_skewed
+    };
+    self.inv_iw = r.mul_m(&own).mul_m(&r.transpose());
   }
 
   pub fn solid_box(name: &str, pos: V3, half: V3, mass: f64) -> Body {
@@ -183,10 +238,6 @@ impl Body {
 
   pub fn kinetic_energy(&self) -> f64 {
     let w = self.rot.inv_rot(self.ang);
-    0.5 * self.mass * self.vel.len2()
-      + 0.5
-        * (self.inertia.x * w.x * w.x
-          + self.inertia.y * w.y * w.y
-          + self.inertia.z * w.z * w.z)
+    0.5 * self.mass * self.vel.len2() + 0.5 * w.dot(self.spin_momentum(w))
   }
 }

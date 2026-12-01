@@ -39,6 +39,8 @@ pub struct Row {
   pub fric: usize,
   pub mu: f64,
   pub owner: Owner,
+  /// One of the rows the world solves all at once: see World::solve_exact
+  pub exact: bool,
 }
 
 impl Row {
@@ -57,6 +59,7 @@ impl Row {
       fric: NONE,
       mu: 0.0,
       owner: Owner::None,
+      exact: false,
     }
   }
 

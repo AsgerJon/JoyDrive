@@ -36,6 +36,26 @@ const VIEWS := [
    34.0],
   ["front", Vector3(1.9, 0.0, 1.15), Vector3(-0.15, 0.0, 0.33), 34.0],
 ]
+# for the new car: the poses that move its parts, the stops now holding the
+# travel, and views to suit its size. Its chassis frame has its origin at
+# the sprung centre of mass, axes as the car's
+const NAKED_POSES := [
+  ["rest", 0.0, 0, 0.0],
+  ["full_lock_left", 1.0, 1, 0.0],
+  ["full_lock_right", -1.0, 1, 0.0],
+  ["full_bump", 0.0, 0, 6000.0],
+  ["full_droop", 0.0, 0, -2000.0],
+  # parked with brake and clutch down: the gate's far corner
+  ["reverse_right_lock", -1.0, -1, 0.0],
+]
+const NAKED_VIEWS := [
+  ["side_right", Vector3(-0.1, -5.6, 0.4), Vector3(-0.1, 0.0, 0.1), 32.0],
+  ["above", Vector3(-0.1, -0.02, 6.4), Vector3(-0.08, 0.0, 0.1), 36.0],
+  ["front_left", Vector3(3.9, 2.6, 1.2), Vector3(0.0, 0.0, 0.0), 32.0],
+  ["rear_left", Vector3(-4.2, 2.6, 1.3), Vector3(-0.2, 0.0, 0.0), 32.0],
+  ["cockpit", Vector3(0.45, 1.5, 1.45), Vector3(0.3, 0.1, 0.2), 40.0],
+  ["legs", Vector3(0.65, 2.1, 0.25), Vector3(0.55, 0.25, 0.05), 28.0],
+]
 const SETTLE_SECONDS := 4.0
 
 var want_cmd := 0
@@ -91,8 +111,14 @@ func _update_camera(dt: float) -> void:
   var up := Vector3.UP
   if view[0] == "above":
     up = (at.basis * Vector3(1, 0, 0)).normalized()
+  var aim: Vector3 = view[2]
+  # the new car's views are set for a frame 3.7 m long: stand further off a
+  # longer one
+  if _naked():
+    var longer := maxf(1.0, body_size.x / 1.86)
+    eye = at * (aim + ((view[1] as Vector3) - aim) * longer)
   cam.global_position = eye
-  cam.look_at(at * (view[2] as Vector3), up)
+  cam.look_at(at * aim, up)
 
 
 func _wait(seconds: float) -> void:
@@ -114,7 +140,7 @@ func _export_all() -> void:
     await get_tree().process_frame
   await _wait(3.0)
   hud.visible = false
-  for pose in POSES:
+  for pose in (NAKED_POSES if _naked() else POSES):
     want_steer = pose[1]
     want_gear = pose[2]
     want_push = pose[3]
@@ -122,7 +148,7 @@ func _export_all() -> void:
     await _wait(SETTLE_SECONDS)
     _export(folder.path_join(pose[0] + ".glb"), pose)
     if stills != "":
-      for v in VIEWS:
+      for v in (NAKED_VIEWS if _naked() else VIEWS):
         view = v
         for _i in range(20):
           await get_tree().process_frame
@@ -156,6 +182,8 @@ func _export(path: String, pose: Array) -> void:
   var drawn: Array = []
   drawn.append_array(nodes)
   drawn.append_array(link_nodes)
+  for part in aimed:
+    drawn.append(part["mi"])
   var kept := 0
   for n in drawn:
     if not n.visible:
@@ -182,6 +210,8 @@ func _export(path: String, pose: Array) -> void:
   for k in car_info["wheels"]:
     travel.append(snappedf(
         1000.0 * (back * nodes[int(k)].transform).origin.z, 1.0))
+  # the new car has no driver, whose hands count the wheel's turns
+  var wheel_turn: float = tel[16] if _naked() else steer_unwrapped
   print("EXPORT %s: %d parts, gear %d, steering wheel %.2f rad, wheel "
-        % [pose[0], kept, int(tel[2]), steer_unwrapped]
+        % [pose[0], kept, int(tel[2]), wheel_turn]
         + "centres at %s mm (chassis frame)" % str(travel))

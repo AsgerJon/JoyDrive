@@ -2,6 +2,7 @@
 use crate::car::*;
 use crate::driver::*;
 use crate::math::*;
+use crate::naked;
 use crate::scenes::ground;
 use crate::track::Track;
 use crate::world::World;
@@ -14,6 +15,15 @@ pub enum Mode {
   Assist,
   /// Everything by hand
   Manual,
+}
+
+/// Which car the world is built round
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Model {
+  /// The painted early grand prix car of godot/car.glb
+  Old,
+  /// The finished bare car of godot/naked/
+  Naked,
 }
 
 pub struct Sim {
@@ -34,18 +44,34 @@ pub struct Sim {
 
 impl Sim {
   pub fn new(seed: u64, use_balls: bool) -> Sim {
+    Sim::with(Model::Old, seed, use_balls)
+  }
+
+  /// The new car has plain hinges for hubs, so it has no balls to use
+  pub fn naked(seed: u64) -> Sim {
+    Sim::with(Model::Naked, seed, false)
+  }
+
+  fn with(model: Model, seed: u64, use_balls: bool) -> Sim {
     let mut track = Track::nordschleife();
     track.set_environment(seed);
     let mut w = World::new();
     ground(&mut w, 0.8);
     // the terrain element supplies the ground contacts
     w.bodies[0].shapes.clear();
-    let spec = CarSpec::default();
+    let spec = match model {
+      Model::Old => CarSpec::default(),
+      Model::Naked => naked::spec(),
+    };
     let i0 = 0;
     let (px, py) = (track.line[i0][0], track.line[i0][1]);
     let yaw = track.line_head[i0];
     let z0 = track.terrain.height(px, py);
-    let mut car = Car::build_on(
+    let build = match model {
+      Model::Old => Car::build_on,
+      Model::Naked => naked::build,
+    };
+    let mut car = build(
       &mut w,
       v3(px, py, z0),
       yaw,

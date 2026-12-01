@@ -1,0 +1,1453 @@
+{
+ "component": "gearbox",
+ "version": 1,
+ "frame": "X along the shafts front to back, Z up, Y = Z x X; the input on the X axis, the output at Y 0.075",
+ "module": 0.003,
+ "face_width": 0.018,
+ "pressure_angle_deg": 20.0,
+ "pairs": [
+  {
+   "gear": "5",
+   "input_teeth": 25,
+   "output_teeth": 25,
+   "input_shift": 0.0,
+   "output_shift": 0.0,
+   "x": 0.094,
+   "ratio": 1.0,
+   "centre": 0.075,
+   "contact_ratio": 1.6117,
+   "output_gear_node": "gbx_gear_5"
+  },
+  {
+   "gear": "4",
+   "input_teeth": 23,
+   "output_teeth": 27,
+   "input_shift": 0.0,
+   "output_shift": 0.0,
+   "x": 0.152,
+   "ratio": 1.17391,
+   "centre": 0.075,
+   "contact_ratio": 1.6106,
+   "output_gear_node": "gbx_gear_4"
+  },
+  {
+   "gear": "3",
+   "input_teeth": 20,
+   "output_teeth": 30,
+   "input_shift": 0.0,
+   "output_shift": 0.0,
+   "x": 0.174,
+   "ratio": 1.5,
+   "centre": 0.075,
+   "contact_ratio": 1.6052,
+   "output_gear_node": "gbx_gear_3"
+  },
+  {
+   "gear": "2",
+   "input_teeth": 17,
+   "output_teeth": 33,
+   "input_shift": 0.05,
+   "output_shift": -0.05,
+   "x": 0.232,
+   "ratio": 1.94118,
+   "centre": 0.075,
+   "contact_ratio": 1.5889,
+   "output_gear_node": "gbx_gear_2"
+  },
+  {
+   "gear": "1",
+   "input_teeth": 13,
+   "output_teeth": 37,
+   "input_shift": 0.25,
+   "output_shift": -0.25,
+   "x": 0.254,
+   "ratio": 2.84615,
+   "centre": 0.075,
+   "contact_ratio": 1.5199,
+   "output_gear_node": "gbx_gear_1"
+  }
+ ],
+ "reverse": {
+  "input_teeth": 12,
+  "idler_teeth": 18,
+  "output_teeth": 32,
+  "x": 0.046,
+  "idler_axis_yz": [
+   0.01401,
+   -0.04365
+  ],
+  "idler_slide": 0.01929,
+  "synchro": null,
+  "mesh_starts_at": 0.001290000000000003,
+  "rocker": {
+   "x": 0.022,
+   "y": -0.04,
+   "top_z": 0.065,
+   "pivot_z": 0.03,
+   "foot_z": -0.045,
+   "ratio": 2.1429,
+   "law": "the idler slides ratio x the 1R rail's travel back (+X), toward the front (-X); the link's slot lets the rail go forward (to 1st) alone"
+  },
+  "clash_speed_m_s": 0.15,
+  "pitch_radii": {
+   "input": 0.018000000000000002,
+   "idler": 0.027,
+   "output": 0.048
+  },
+  "direction": "the output turns as the input does; in the forward gears it turns against it",
+  "ratio": 2.6666666666666665,
+  "note": "the idler slides along its shaft into mesh with both gears; no synchro: if either turns, the teeth clash until they find their gaps"
+ },
+ "synchro": {
+  "cone_mean_radius": 0.03,
+  "cone_half_angle_deg": 7.0,
+  "cone_mu": 0.1,
+  "dog_teeth": 30,
+  "dog_chamfer_deg": 110.0,
+  "sleeve_travel": 0.009,
+  "detent_force_N": 60.0,
+  "detent_width": 0.0005,
+  "ring_index_deg": 4.0,
+  "ring_contact_at": 0.0025,
+  "dogs_meet_at": 0.0055,
+  "dog_mean_radius": 0.038,
+  "dog_tooth_fraction": 0.3333333333333333,
+  "dog_mu": 0.1,
+  "law": "the ring's cone torque = axial force x mu x mean radius / sin(half angle); the sleeve's dogs pass only when the speeds match (the ring's blocking chamfers hold it until then)"
+ },
+ "hubs": [
+  {
+   "name": "45",
+   "x": 0.123,
+   "gear_ahead": "5",
+   "gear_behind": "4"
+  },
+  {
+   "name": "23",
+   "x": 0.203,
+   "gear_ahead": "3",
+   "gear_behind": "2"
+  },
+  {
+   "name": "1R",
+   "x": 0.283,
+   "gear_ahead": "1",
+   "gear_behind": null
+  }
+ ],
+ "gate": {
+  "R": {
+   "rail": "1R",
+   "direction": 1
+  },
+  "1": {
+   "rail": "1R",
+   "direction": -1
+  },
+  "2": {
+   "rail": "23",
+   "direction": 1
+  },
+  "3": {
+   "rail": "23",
+   "direction": -1
+  },
+  "4": {
+   "rail": "45",
+   "direction": 1
+  },
+  "5": {
+   "rail": "45",
+   "direction": -1
+  },
+  "N": {
+   "rail": null,
+   "direction": 0
+  }
+ },
+ "final_drive": {
+  "pinion_teeth": 10,
+  "crown_teeth": 49,
+  "ratio": 4.9,
+  "module": 0.0033,
+  "apex_x": 0.425,
+  "pinion_pitch_angle_deg": 11.534620653644716
+ },
+ "differential": {
+  "type": "open bevel",
+  "side_teeth": 16,
+  "spider_teeth": 10,
+  "spiders": 2,
+  "outputs_y": [
+   -0.13,
+   0.13
+  ]
+ },
+ "losses": {
+  "tooth_friction_mu": 0.05,
+  "bearing_torque_N_m": 0.05,
+  "bearings_per_shaft": 2,
+  "free_gear_drag_N_m": 0.02,
+  "law": "a loaded mesh loses mu pi (1/z1 + 1/z2) of the torque through it; each bearing drags bearing_torque, each free gear drags free_gear_drag against its slip on the output (oil in its needle bearing)",
+  "oil": "magic (Asger): it lubricates every tooth, bearing and cone without churning or drag of its own; the figures above are dry steel's"
+ },
+ "senses": {
+  "input": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "output_forward_gears": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "output_reverse": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "carrier_and_sides": [
+   0.0,
+   -1.0,
+   0.0
+  ],
+  "note": "the input as the crank; the output against it in the forward gears, with it in reverse; the carrier and side gears about -Y (forward). In reverse the car goes backward: the carrier turns about +Y"
+ },
+ "interfaces": {
+  "input_flange_x": -0.04,
+  "case_front_x": -0.002,
+  "case_back_x": 0.325,
+  "selector_top": [
+   -0.03,
+   0.075,
+   0.12100000000000001
+  ],
+  "half_shaft_ends_y": [
+   -0.13,
+   0.13
+  ]
+ },
+ "node_axes": {
+  "gbx_case": {
+   "moves": "fixed"
+  },
+  "gbx_idler_shaft": {
+   "moves": "fixed"
+  },
+  "gbx_input": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_output": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_idler": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.014011046732135112,
+    -0.043650287276147365
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_idler_fork": {
+   "moves": "slides",
+   "point": [
+    0.0,
+    0.014011046732135112,
+    -0.043650287276147365
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "with the idler (which also spins), toward -X into mesh: the rocker's ratio x the 1R rail's travel +X; not for the rail's -X"
+  },
+  "gbx_rocker": {
+   "moves": "turns",
+   "point": [
+    0.022,
+    -0.04,
+    0.03
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "gbx_selector": {
+   "moves": "slides turns",
+   "point": [
+    0.0,
+    0.075,
+    0.12100000000000001
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "turn_by_rail": {
+    "1R": -0.411516846067488,
+    "23": 0.0,
+    "45": 0.411516846067488
+   },
+   "note": "slides along axis with the rail it is in; turns about axis (rad, right hand) to pick a rail, only in neutral"
+  },
+  "gbx_carrier": {
+   "moves": "spins",
+   "point": [
+    0.425,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "gbx_side_left": {
+   "moves": "spins",
+   "point": [
+    0.425,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "gbx_side_right": {
+   "moves": "spins",
+   "point": [
+    0.425,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "gbx_spider_upper": {
+   "moves": "spins turns",
+   "point": [
+    0.425,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "turns_about": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "note": "goes round with the carrier (about axis) and turns on the cross pin (its +Z arm, about turns_about at the carrier's angle) at (right side - left side) x side teeth / spider teeth / 2"
+  },
+  "gbx_spider_lower": {
+   "moves": "spins turns",
+   "point": [
+    0.425,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "turns_about": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "note": "as spider_upper, on the pin's -Z arm (so it turns the other way in space)"
+  },
+  "gbx_gear_5": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_ring_5": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_gear_4": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_ring_4": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_gear_3": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_ring_3": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_gear_2": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_ring_2": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_gear_1": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_ring_1": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_sleeve_45": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_keys_45": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "slide with the sleeve until they meet the ring (ring_contact_at), then stay; the sleeve's groove lets them go"
+  },
+  "gbx_rail_45": {
+   "moves": "slides",
+   "point": [
+    0.0,
+    0.093,
+    0.065
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_sleeve_23": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_keys_23": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "slide with the sleeve until they meet the ring (ring_contact_at), then stay; the sleeve's groove lets them go"
+  },
+  "gbx_rail_23": {
+   "moves": "slides",
+   "point": [
+    0.0,
+    0.075,
+    0.065
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_sleeve_1R": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "gbx_keys_1R": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.075,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "slide with the sleeve until they meet the ring (ring_contact_at), then stay; the sleeve's groove lets them go"
+  },
+  "gbx_rail_1R": {
+   "moves": "slides",
+   "point": [
+    0.0,
+    0.056999999999999995,
+    0.065
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "nodes": {
+  "gbx_case": {
+   "mass": 9.37689,
+   "cg": [
+    0.261903,
+    0.026938,
+    0.00042
+   ],
+   "inertia_about_cg": [
+    [
+     0.0895389,
+     0.02680388,
+     0.00244951
+    ],
+    [
+     0.02680388,
+     0.29727195,
+     -0.00069804
+    ],
+    [
+     0.00244951,
+     -0.00069804,
+     0.31606042
+    ]
+   ]
+  },
+  "gbx_input": {
+   "mass": 3.94845,
+   "cg": [
+    0.126298,
+    0.0,
+    -0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00164901,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.03742978,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.03742978
+    ]
+   ]
+  },
+  "gbx_gear_5": {
+   "mass": 0.60717,
+   "cg": [
+    0.096532,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00051427,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00028951,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     0.00028951
+    ]
+   ]
+  },
+  "gbx_gear_4": {
+   "mass": 0.71056,
+   "cg": [
+    0.149837,
+    0.075,
+    -0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00067062,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00037104,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     0.00037104
+    ]
+   ]
+  },
+  "gbx_gear_3": {
+   "mass": 0.88071,
+   "cg": [
+    0.175745,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00098029,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00053111,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.00053111
+    ]
+   ]
+  },
+  "gbx_gear_2": {
+   "mass": 1.0618,
+   "cg": [
+    0.230552,
+    0.075,
+    -0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00138175,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00073719,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     0.00073719
+    ]
+   ]
+  },
+  "gbx_gear_1": {
+   "mass": 1.30762,
+   "cg": [
+    0.255175,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00204579,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00107626,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     0.00107627
+    ]
+   ]
+  },
+  "gbx_output": {
+   "mass": 4.63836,
+   "cg": [
+    0.161834,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00262199,
+     1e-08,
+     -1e-08
+    ],
+    [
+     1e-08,
+     0.04609257,
+     0.0
+    ],
+    [
+     -1e-08,
+     0.0,
+     0.04609257
+    ]
+   ]
+  },
+  "gbx_idler_shaft": {
+   "mass": 0.11311,
+   "cg": [
+    0.055495,
+    0.014011,
+    -0.04365
+   ],
+   "inertia_about_cg": [
+    [
+     4.55e-06,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     3.289e-05,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     3.289e-05
+    ]
+   ]
+  },
+  "gbx_rocker": {
+   "mass": 0.04145,
+   "cg": [
+    0.022,
+    -0.04,
+    0.01
+   ],
+   "inertia_about_cg": [
+    [
+     4.201e-05,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     4.192e-05,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     3.5e-07
+    ]
+   ]
+  },
+  "gbx_rail_1R": {
+   "mass": 0.31639,
+   "cg": [
+    0.164582,
+    0.054974,
+    0.063782
+   ],
+   "inertia_about_cg": [
+    [
+     8.912e-05,
+     -0.00018434,
+     5.776e-05
+    ],
+    [
+     -0.00018434,
+     0.00287193,
+     6.48e-06
+    ],
+    [
+     5.776e-05,
+     6.48e-06,
+     0.00294307
+    ]
+   ]
+  },
+  "gbx_idler_fork": {
+   "mass": 0.01702,
+   "cg": [
+    0.048097,
+    -0.029234,
+    -0.044193
+   ],
+   "inertia_about_cg": [
+    [
+     2.59e-06,
+     -1.23e-06,
+     -9e-08
+    ],
+    [
+     -1.23e-06,
+     1.88e-06,
+     -1e-07
+    ],
+    [
+     -9e-08,
+     -1e-07,
+     4.18e-06
+    ]
+   ]
+  },
+  "gbx_idler": {
+   "mass": 0.27843,
+   "cg": [
+    0.06529,
+    0.014011,
+    -0.04365
+   ],
+   "inertia_about_cg": [
+    [
+     0.00011499,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     6.501e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     6.501e-05
+    ]
+   ]
+  },
+  "gbx_sleeve_45": {
+   "mass": 0.27756,
+   "cg": [
+    0.123,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00051065,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00026115,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     0.00026117
+    ]
+   ]
+  },
+  "gbx_keys_45": {
+   "mass": 0.00907,
+   "cg": [
+    0.123,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     1.101e-05,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     5.7e-06,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.0,
+     5.7e-06
+    ]
+   ]
+  },
+  "gbx_ring_5": {
+   "mass": 0.02488,
+   "cg": [
+    0.111229,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     2.796e-05,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     1.399e-05,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     1.399e-05
+    ]
+   ]
+  },
+  "gbx_ring_4": {
+   "mass": 0.02488,
+   "cg": [
+    0.134771,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     2.796e-05,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     1.399e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.399e-05
+    ]
+   ]
+  },
+  "gbx_sleeve_23": {
+   "mass": 0.27756,
+   "cg": [
+    0.203,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00051065,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00026115,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     0.00026116
+    ]
+   ]
+  },
+  "gbx_keys_23": {
+   "mass": 0.00907,
+   "cg": [
+    0.203,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     1.101e-05,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     5.7e-06,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     5.7e-06
+    ]
+   ]
+  },
+  "gbx_ring_3": {
+   "mass": 0.02488,
+   "cg": [
+    0.191229,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     2.796e-05,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     1.399e-05,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     1.399e-05
+    ]
+   ]
+  },
+  "gbx_ring_2": {
+   "mass": 0.02488,
+   "cg": [
+    0.214771,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     2.796e-05,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     1.399e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.399e-05
+    ]
+   ]
+  },
+  "gbx_sleeve_1R": {
+   "mass": 0.27756,
+   "cg": [
+    0.283,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00051065,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00026115,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     0.00026116
+    ]
+   ]
+  },
+  "gbx_keys_1R": {
+   "mass": 0.00907,
+   "cg": [
+    0.283,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     1.101e-05,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     5.7e-06,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     5.7e-06
+    ]
+   ]
+  },
+  "gbx_ring_1": {
+   "mass": 0.02488,
+   "cg": [
+    0.271229,
+    0.075,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     2.796e-05,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     1.399e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.399e-05
+    ]
+   ]
+  },
+  "gbx_rail_45": {
+   "mass": 0.29583,
+   "cg": [
+    0.154825,
+    0.091796,
+    0.063697
+   ],
+   "inertia_about_cg": [
+    [
+     2.543e-05,
+     -1.133e-05,
+     -7.69e-06
+    ],
+    [
+     -1.133e-05,
+     0.00197867,
+     -5.23e-06
+    ],
+    [
+     -7.69e-06,
+     -5.23e-06,
+     0.00198628
+    ]
+   ]
+  },
+  "gbx_rail_23": {
+   "mass": 0.29441,
+   "cg": [
+    0.165325,
+    0.075,
+    0.06362
+   ],
+   "inertia_about_cg": [
+    [
+     1.907e-05,
+     0.0,
+     1.994e-05
+    ],
+    [
+     0.0,
+     0.00196987,
+     -0.0
+    ],
+    [
+     1.994e-05,
+     -0.0,
+     0.00197187
+    ]
+   ]
+  },
+  "gbx_selector": {
+   "mass": 0.09269,
+   "cg": [
+    0.006436,
+    0.075,
+    0.11734
+   ],
+   "inertia_about_cg": [
+    [
+     1.179e-05,
+     0.0,
+     6.64e-06
+    ],
+    [
+     0.0,
+     4.569e-05,
+     -0.0
+    ],
+    [
+     6.64e-06,
+     -0.0,
+     3.589e-05
+    ]
+   ]
+  },
+  "gbx_carrier": {
+   "mass": 4.32993,
+   "cg": [
+    0.425,
+    0.0374,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.0109069,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     0.00632786,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.01086078
+    ]
+   ]
+  },
+  "gbx_side_right": {
+   "mass": 0.80121,
+   "cg": [
+    0.425,
+    0.066826,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00109444,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00010933,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.00109444
+    ]
+   ]
+  },
+  "gbx_spider_upper": {
+   "mass": 0.03569,
+   "cg": [
+    0.425,
+    -0.0,
+    0.021914
+   ],
+   "inertia_about_cg": [
+    [
+     2.05e-06,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     2.05e-06,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     3.7e-06
+    ]
+   ]
+  },
+  "gbx_side_left": {
+   "mass": 0.80121,
+   "cg": [
+    0.425,
+    -0.066826,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00109444,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.00010933,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00109444
+    ]
+   ]
+  },
+  "gbx_spider_lower": {
+   "mass": 0.03569,
+   "cg": [
+    0.425,
+    -0.0,
+    -0.021914
+   ],
+   "inertia_about_cg": [
+    [
+     2.05e-06,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     2.05e-06,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     3.7e-06
+    ]
+   ]
+  }
+ }
+}

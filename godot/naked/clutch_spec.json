@@ -1,0 +1,484 @@
+{
+ "component": "clutch",
+ "version": 1,
+ "frame": "X along the crank's axis, from the crank's flange toward the propshaft; Z up; Y = Z x X",
+ "facings": {
+  "r_in": 0.075,
+  "r_out": 0.11,
+  "t": 0.0035,
+  "mu_static": 0.4,
+  "mu_kinetic": 0.35,
+  "faces": 2,
+  "mean_radius": 0.0936,
+  "law": "torque = mu x clamp x mean radius x faces; mu static until it slips, kinetic while slipping"
+ },
+ "springs": {
+  "n": 9,
+  "r": 0.095,
+  "wire": 0.0032,
+  "coil_d": 0.02,
+  "active_turns": 4.0,
+  "total_turns": 6.0,
+  "free": 0.035,
+  "installed": 0.025,
+  "G": 79300000000.0,
+  "rate_N_per_m": 32481.3,
+  "law": "clamp = n x rate x (free - length now); length now = installed + the plate's lift"
+ },
+ "release": {
+  "lever_ratio": 4.0,
+  "fork_ratio": 1.4,
+  "slave_bore": 0.0206,
+  "bearing_free_play": 0.002,
+  "plate_lift_when_free": 0.0015,
+  "magic": "only the line: the clutch master cylinder's pressure at the slave's piston (fluid volume kept)",
+  "chain": "slave piston -> fork (ratio) -> release bearing -> lever tips (ratio) -> plate lifts against the springs"
+ },
+ "torsion_damper": {
+  "n": 6,
+  "r": 0.048,
+  "wire": 0.0035,
+  "coil_d": 0.016,
+  "active_turns": 4.0,
+  "total_turns": 6.0,
+  "free": 0.032,
+  "travel_deg": 8.0,
+  "G": 79300000000.0,
+  "washer_r": [
+   0.026,
+   0.034
+  ],
+  "washer_preload_N": 250.0,
+  "washer_mu": 0.3,
+  "washer_faces": 2,
+  "spring_rate_N_per_m": 90789.461136,
+  "rate_N_m_per_rad": 1255.073511,
+  "travel_rad": 0.139626,
+  "stop_torque_N_m": 175.241321,
+  "hysteresis_N_m": 4.526667,
+  "spring_length_at_stop": 0.025298,
+  "spring_solid": 0.021,
+  "law": "torque between disc and hub = rate x twist within +/- travel_rad, rigid at the stops; the washers' friction (hysteresis_N_m) against the twist's speed, gripping below it"
+ },
+ "figures": {
+  "spring_rate": 32481.28,
+  "clamp_engaged_N": 2923.3152,
+  "clamp_released_N": 3361.81248,
+  "mean_radius": 0.0936,
+  "capacity_static_N_m": 218.90627,
+  "capacity_kinetic_N_m": 191.54299,
+  "lever_ratio": 4.0,
+  "bearing_travel": 0.008,
+  "bearing_force_released_N": 840.45312,
+  "slave_stroke": 0.0112,
+  "slave_force_released_N": 600.32366
+ },
+ "ring_gear": {
+  "teeth": 120,
+  "module": 0.0025
+ },
+ "senses": {
+  "crank": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "note": "the crank, flywheel, disc and shaft turn about +X: clockwise seen from the engine's front"
+ },
+ "interfaces": {
+  "crank_flange_x": 0.0,
+  "slave_pushrod_end": [
+   0.105,
+   -0.205,
+   0.02
+  ],
+  "slave_side": "-X of the pushrod's end (the engine's side): it pushes +X",
+  "fork_arms": [
+   0.07037,
+   0.09851
+  ],
+  "propshaft_flange_x": 0.165,
+  "bellhousing_x": [
+   -0.004,
+   0.15
+  ],
+  "bellhousing_r": 0.17
+ },
+ "node_axes": {
+  "clu_bell": {
+   "moves": "fixed"
+  },
+  "clu_flywheel": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "clu_disc": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "the facings, the disc and retainer plates, the stop pins, the washers and the damper's springs"
+  },
+  "clu_disc_hub": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "note": "the hub on the shaft's splines and its flange: turns against the disc through the damper"
+  },
+  "clu_plate": {
+   "moves": "spins slides",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "clu_springs": {
+   "moves": "spins stretches",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "clu_levers": {
+   "moves": "spins turns",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "clu_bearing": {
+   "moves": "slides",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "clu_fork": {
+   "moves": "turns",
+   "point": [
+    0.105,
+    -0.10874999999999999,
+    -0.0009999999999999974
+   ],
+   "axis": [
+    0.0,
+    -0.21316707521672562,
+    -0.9770157614099922
+   ],
+   "note": "pressing, the slave (on the engine's side of the fork's outer end) pushes that end +X; the fork turns about its pivot and its inner end pushes the release bearing -X onto the levers' tips: the turn is the bearing's travel over the inner arm"
+  },
+  "clu_shaft": {
+   "moves": "spins",
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "nodes": {
+  "clu_flywheel": {
+   "mass": 15.39965,
+   "cg": [
+    0.020048,
+    0.0,
+    -0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.16411075,
+     -2e-08,
+     2e-08
+    ],
+    [
+     -2e-08,
+     0.08784203,
+     0.0
+    ],
+    [
+     2e-08,
+     0.0,
+     0.08784203
+    ]
+   ]
+  },
+  "clu_disc": {
+   "mass": 1.19704,
+   "cg": [
+    0.036141,
+    -0.0,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00684294,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     0.00346726,
+     -2.4e-07
+    ],
+    [
+     -0.0,
+     -2.4e-07,
+     0.00346726
+    ]
+   ]
+  },
+  "clu_disc_hub": {
+   "mass": 0.37015,
+   "cg": [
+    0.04071,
+    -0.0,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00041771,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00021847,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00021847
+    ]
+   ]
+  },
+  "clu_plate": {
+   "mass": 2.83137,
+   "cg": [
+    0.044546,
+    0.0,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.02564057,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.01287474,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.01287474
+    ]
+   ]
+  },
+  "clu_springs": {
+   "mass": 0.18841,
+   "cg": [
+    0.0645,
+    1e-06,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00171906,
+     -0.0,
+     1.24e-06
+    ],
+    [
+     -0.0,
+     0.00086945,
+     0.0
+    ],
+    [
+     1.24e-06,
+     0.0,
+     0.00086946
+    ]
+   ]
+  },
+  "clu_levers": {
+   "mass": 0.1402,
+   "cg": [
+    0.074,
+    -0.0,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00070545,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00036137,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00036137
+    ]
+   ]
+  },
+  "clu_bearing": {
+   "mass": 0.52814,
+   "cg": [
+    0.102,
+    0.0,
+    0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00096148,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.00049201,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00049201
+    ]
+   ]
+  },
+  "clu_bell": {
+   "mass": 5.37067,
+   "cg": [
+    0.105849,
+    -0.000584,
+    -5e-06
+   ],
+   "inertia_about_cg": [
+    [
+     0.09376582,
+     6.943e-05,
+     6.5e-07
+    ],
+    [
+     6.943e-05,
+     0.05798435,
+     -3.12e-06
+    ],
+    [
+     6.5e-07,
+     -3.12e-06,
+     0.0583234
+    ]
+   ]
+  },
+  "clu_fork": {
+   "mass": 0.19488,
+   "cg": [
+    0.105,
+    -0.1225,
+    0.002
+   ],
+   "inertia_about_cg": [
+    [
+     0.00046546,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     2.55e-05,
+     9.599e-05
+    ],
+    [
+     -0.0,
+     9.599e-05,
+     0.00044452
+    ]
+   ]
+  },
+  "clu_shaft": {
+   "mass": 1.28545,
+   "cg": [
+    0.099829,
+    -0.0,
+    -0.0
+   ],
+   "inertia_about_cg": [
+    [
+     0.00048586,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.00492805,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     0.00492805
+    ]
+   ]
+  }
+ }
+}

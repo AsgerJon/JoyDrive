@@ -1,0 +1,7812 @@
+{
+  "glb": "car_lhd.glb",
+  "frame": "points in the car frame: x forward, y left, z up from the ground at rest, metres; the glb is the same turned Y up (x, z, -y)",
+  "nodes": {
+    "arb_arm_FL": {
+      "moves": "turns about the anti-roll bar's axis (the bar twists between the two arms)",
+      "pivot": [
+        1.22,
+        0.31,
+        0.225
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "end": [
+        1.07432,
+        0.41,
+        0.14
+      ],
+      "triangles": 780,
+      "mass": {
+        "mass": 0.25,
+        "cg": [
+          1.1432,
+          0.3627,
+          0.1802
+        ],
+        "inertia_about_cg": [
+          [
+            0.000451,
+            0.000376,
+            -0.00032
+          ],
+          [
+            0.000376,
+            0.00074,
+            0.00022
+          ],
+          [
+            -0.00032,
+            0.00022,
+            0.000812
+          ]
+        ]
+      }
+    },
+    "arb_arm_FR": {
+      "moves": "turns about the anti-roll bar's axis (the bar twists between the two arms)",
+      "pivot": [
+        1.22,
+        -0.31,
+        0.225
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "end": [
+        1.07432,
+        -0.41,
+        0.14
+      ],
+      "triangles": 780,
+      "mass": {
+        "mass": 0.25,
+        "cg": [
+          1.1432,
+          -0.3627,
+          0.1802
+        ],
+        "inertia_about_cg": [
+          [
+            0.000451,
+            -0.000376,
+            -0.00032
+          ],
+          [
+            -0.000376,
+            0.00074,
+            -0.00022
+          ],
+          [
+            -0.00032,
+            -0.00022,
+            0.000812
+          ]
+        ]
+      }
+    },
+    "body": {
+      "moves": "fixed: the sprung body",
+      "triangles": 293388,
+      "mass": {
+        "mass": 447.93,
+        "cg": [
+          -0.5608,
+          0.0015,
+          0.3791
+        ],
+        "inertia_about_cg": [
+          [
+            46.859571,
+            -0.111239,
+            -45.215124
+          ],
+          [
+            -0.111239,
+            1074.698999,
+            0.085124
+          ],
+          [
+            -45.215124,
+            0.085124,
+            1097.405332
+          ]
+        ]
+      }
+    },
+    "brake_hose_FL": {
+      "moves": "stretches from the frame to the caliper",
+      "pivot": [
+        0.73,
+        0.24,
+        0.3
+      ],
+      "aims_at": [
+        0.862,
+        0.582,
+        0.4
+      ],
+      "triangles": 44,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          0.796,
+          0.411,
+          0.35
+        ],
+        "inertia_about_cg": [
+          [
+            0.000392,
+            -0.000139,
+            -4.1e-05
+          ],
+          [
+            -0.000139,
+            8.5e-05,
+            -0.000106
+          ],
+          [
+            -4.1e-05,
+            -0.000106,
+            0.000415
+          ]
+        ]
+      }
+    },
+    "brake_hose_FR": {
+      "moves": "stretches from the frame to the caliper",
+      "pivot": [
+        0.73,
+        -0.24,
+        0.3
+      ],
+      "aims_at": [
+        0.862,
+        -0.582,
+        0.4
+      ],
+      "triangles": 44,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          0.796,
+          -0.411,
+          0.35
+        ],
+        "inertia_about_cg": [
+          [
+            0.000392,
+            0.000139,
+            -4.1e-05
+          ],
+          [
+            0.000139,
+            8.5e-05,
+            0.000106
+          ],
+          [
+            -4.1e-05,
+            0.000106,
+            0.000415
+          ]
+        ]
+      }
+    },
+    "brake_hose_RL": {
+      "moves": "stretches from the frame to the caliper",
+      "pivot": [
+        -2.21,
+        0.345,
+        0.455
+      ],
+      "aims_at": [
+        -2.308,
+        0.568,
+        0.4
+      ],
+      "triangles": 44,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -2.259,
+          0.4565,
+          0.4275
+        ],
+        "inertia_about_cg": [
+          [
+            0.000107,
+            4.4e-05,
+            -1.1e-05
+          ],
+          [
+            4.4e-05,
+            2.6e-05,
+            2.5e-05
+          ],
+          [
+            -1.1e-05,
+            2.5e-05,
+            0.000121
+          ]
+        ]
+      }
+    },
+    "brake_hose_RR": {
+      "moves": "stretches from the frame to the caliper",
+      "pivot": [
+        -2.21,
+        -0.345,
+        0.455
+      ],
+      "aims_at": [
+        -2.308,
+        -0.568,
+        0.4
+      ],
+      "triangles": 44,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -2.259,
+          -0.4565,
+          0.4275
+        ],
+        "inertia_about_cg": [
+          [
+            0.000107,
+            -4.4e-05,
+            -1.1e-05
+          ],
+          [
+            -4.4e-05,
+            2.6e-05,
+            -2.5e-05
+          ],
+          [
+            -1.1e-05,
+            -2.5e-05,
+            0.000121
+          ]
+        ]
+      }
+    },
+    "carrier_FL": {
+      "moves": "rigid with the upright (the suspension's solved carrier)",
+      "pivot": [
+        0.985,
+        0.65,
+        0.347
+      ],
+      "triangles": 2086,
+      "mass": {
+        "mass": 7.98,
+        "cg": [
+          0.9456,
+          0.5856,
+          0.3457
+        ],
+        "inertia_about_cg": [
+          [
+            0.034367,
+            0.004905,
+            0.004397
+          ],
+          [
+            0.004905,
+            0.062374,
+            0.001218
+          ],
+          [
+            0.004397,
+            0.001218,
+            0.047322
+          ]
+        ]
+      }
+    },
+    "carrier_FR": {
+      "moves": "rigid with the upright (the suspension's solved carrier)",
+      "pivot": [
+        0.985,
+        -0.65,
+        0.347
+      ],
+      "triangles": 2086,
+      "mass": {
+        "mass": 7.98,
+        "cg": [
+          0.9456,
+          -0.5856,
+          0.3457
+        ],
+        "inertia_about_cg": [
+          [
+            0.034367,
+            -0.004905,
+            0.004397
+          ],
+          [
+            -0.004905,
+            0.062374,
+            -0.001218
+          ],
+          [
+            0.004397,
+            -0.001218,
+            0.047322
+          ]
+        ]
+      }
+    },
+    "carrier_RL": {
+      "moves": "rigid with the upright",
+      "pivot": [
+        -2.185,
+        0.64,
+        0.347
+      ],
+      "triangles": 3250,
+      "mass": {
+        "mass": 6.38,
+        "cg": [
+          -2.2372,
+          0.5533,
+          0.3419
+        ],
+        "inertia_about_cg": [
+          [
+            0.026622,
+            0.009173,
+            -0.00125
+          ],
+          [
+            0.009173,
+            0.040818,
+            0.000774
+          ],
+          [
+            -0.00125,
+            0.000774,
+            0.030652
+          ]
+        ]
+      }
+    },
+    "carrier_RR": {
+      "moves": "rigid with the upright",
+      "pivot": [
+        -2.185,
+        -0.64,
+        0.347
+      ],
+      "triangles": 3250,
+      "mass": {
+        "mass": 6.38,
+        "cg": [
+          -2.2372,
+          -0.5533,
+          0.3419
+        ],
+        "inertia_about_cg": [
+          [
+            0.026622,
+            -0.009173,
+            -0.00125
+          ],
+          [
+            -0.009173,
+            0.040818,
+            -0.000774
+          ],
+          [
+            -0.00125,
+            -0.000774,
+            0.030652
+          ]
+        ]
+      }
+    },
+    "clu_bearing": {
+      "moves": "slides",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 320,
+      "mass": {
+        "mass": 0.53,
+        "cg": [
+          0.427,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.000961,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000492,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.000492
+          ]
+        ]
+      }
+    },
+    "clu_bell": {
+      "moves": "fixed",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "triangles": 1708,
+      "mass": {
+        "mass": 5.37,
+        "cg": [
+          0.4232,
+          0.0006,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.093766,
+            6.9e-05,
+            -1e-06
+          ],
+          [
+            6.9e-05,
+            0.057984,
+            3e-06
+          ],
+          [
+            -1e-06,
+            3e-06,
+            0.058323
+          ]
+        ]
+      }
+    },
+    "clu_disc": {
+      "moves": "spins slides",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 13384,
+      "mass": {
+        "mass": 1.2,
+        "cg": [
+          0.4929,
+          0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.006843,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.003467,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.003467
+          ]
+        ]
+      }
+    },
+    "clu_disc_hub": {
+      "moves": "spins slides",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1152,
+      "mass": {
+        "mass": 0.37,
+        "cg": [
+          0.4883,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.000418,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000218,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.000218
+          ]
+        ]
+      }
+    },
+    "clu_flywheel": {
+      "moves": "spins",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 9828,
+      "mass": {
+        "mass": 15.4,
+        "cg": [
+          0.509,
+          0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.164111,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.087842,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.087842
+          ]
+        ]
+      }
+    },
+    "clu_fork": {
+      "moves": "turns",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.424,
+        0.10875,
+        0.369
+      ],
+      "axis": [
+        0.0,
+        0.21317,
+        -0.97702
+      ],
+      "triangles": 44,
+      "mass": {
+        "mass": 0.19,
+        "cg": [
+          0.424,
+          0.1225,
+          0.372
+        ],
+        "inertia_about_cg": [
+          [
+            0.000465,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            2.6e-05,
+            -9.6e-05
+          ],
+          [
+            0.0,
+            -9.6e-05,
+            0.000445
+          ]
+        ]
+      }
+    },
+    "clu_levers": {
+      "moves": "spins turns",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 132,
+      "mass": {
+        "mass": 0.14,
+        "cg": [
+          0.455,
+          0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.000705,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000361,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.000361
+          ]
+        ]
+      }
+    },
+    "clu_plate": {
+      "moves": "spins slides",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 644,
+      "mass": {
+        "mass": 2.83,
+        "cg": [
+          0.4845,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.025641,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.012875,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.012875
+          ]
+        ]
+      }
+    },
+    "clu_shaft": {
+      "moves": "spins",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 248,
+      "mass": {
+        "mass": 1.29,
+        "cg": [
+          0.4292,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.000486,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.004928,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.004928
+          ]
+        ]
+      }
+    },
+    "clu_springs": {
+      "moves": "spins stretches",
+      "component": "clutch",
+      "spec": "clutch_spec.json",
+      "pivot": [
+        0.529,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 13932,
+      "mass": {
+        "mass": 0.19,
+        "cg": [
+          0.4645,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.001719,
+            -0.0,
+            -1e-06
+          ],
+          [
+            -0.0,
+            0.000869,
+            0.0
+          ],
+          [
+            -1e-06,
+            0.0,
+            0.000869
+          ]
+        ]
+      }
+    },
+    "crank_pulley": {
+      "moves": "spins with the crank (the drivetrain's E)",
+      "pivot": [
+        1.155,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "speed_per_crank": 1.0,
+      "triangles": 216,
+      "mass": {
+        "mass": 0.83,
+        "cg": [
+          1.1525,
+          0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            0.001531,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.000843,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.000843
+          ]
+        ]
+      }
+    },
+    "damper_body_FL": {
+      "moves": "on the lower eye, aimed at the top eye",
+      "pivot": [
+        0.985,
+        0.45,
+        0.21
+      ],
+      "aims_at": [
+        0.985,
+        0.33,
+        0.625
+      ],
+      "triangles": 512,
+      "mass": {
+        "mass": 1.11,
+        "cg": [
+          0.985,
+          0.4246,
+          0.298
+        ],
+        "inertia_about_cg": [
+          [
+            0.003719,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.003459,
+            0.000898
+          ],
+          [
+            -0.0,
+            0.000898,
+            0.000612
+          ]
+        ]
+      }
+    },
+    "damper_body_FR": {
+      "moves": "on the lower eye, aimed at the top eye",
+      "pivot": [
+        0.985,
+        -0.45,
+        0.21
+      ],
+      "aims_at": [
+        0.985,
+        -0.33,
+        0.625
+      ],
+      "triangles": 512,
+      "mass": {
+        "mass": 1.11,
+        "cg": [
+          0.985,
+          -0.4246,
+          0.298
+        ],
+        "inertia_about_cg": [
+          [
+            0.003719,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.003459,
+            -0.000898
+          ],
+          [
+            0.0,
+            -0.000898,
+            0.000612
+          ]
+        ]
+      }
+    },
+    "damper_body_RL": {
+      "moves": "on the lower eye, aimed at the top eye",
+      "pivot": [
+        -2.185,
+        0.48,
+        0.531
+      ],
+      "aims_at": [
+        -2.185,
+        0.268,
+        0.743
+      ],
+      "triangles": 712,
+      "mass": {
+        "mass": 1.05,
+        "cg": [
+          -2.185,
+          0.4238,
+          0.5872
+        ],
+        "inertia_about_cg": [
+          [
+            0.002207,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.001339,
+            0.000868
+          ],
+          [
+            -0.0,
+            0.000868,
+            0.001339
+          ]
+        ]
+      }
+    },
+    "damper_body_RR": {
+      "moves": "on the lower eye, aimed at the top eye",
+      "pivot": [
+        -2.185,
+        -0.48,
+        0.531
+      ],
+      "aims_at": [
+        -2.185,
+        -0.268,
+        0.743
+      ],
+      "triangles": 712,
+      "mass": {
+        "mass": 1.05,
+        "cg": [
+          -2.185,
+          -0.4238,
+          0.5872
+        ],
+        "inertia_about_cg": [
+          [
+            0.002207,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.001339,
+            -0.000868
+          ],
+          [
+            -0.0,
+            -0.000868,
+            0.001339
+          ]
+        ]
+      }
+    },
+    "damper_rod_FL": {
+      "moves": "on the top eye, aimed at the lower eye",
+      "pivot": [
+        0.985,
+        0.33,
+        0.625
+      ],
+      "aims_at": [
+        0.985,
+        0.45,
+        0.21
+      ],
+      "triangles": 512,
+      "mass": {
+        "mass": 0.64,
+        "cg": [
+          0.985,
+          0.3499,
+          0.5561
+        ],
+        "inertia_about_cg": [
+          [
+            0.002339,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.002175,
+            0.000568
+          ],
+          [
+            -0.0,
+            0.000568,
+            0.000376
+          ]
+        ]
+      }
+    },
+    "damper_rod_FR": {
+      "moves": "on the top eye, aimed at the lower eye",
+      "pivot": [
+        0.985,
+        -0.33,
+        0.625
+      ],
+      "aims_at": [
+        0.985,
+        -0.45,
+        0.21
+      ],
+      "triangles": 512,
+      "mass": {
+        "mass": 0.64,
+        "cg": [
+          0.985,
+          -0.3499,
+          0.5561
+        ],
+        "inertia_about_cg": [
+          [
+            0.002339,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.002175,
+            -0.000568
+          ],
+          [
+            0.0,
+            -0.000568,
+            0.000376
+          ]
+        ]
+      }
+    },
+    "damper_rod_RL": {
+      "moves": "on the top eye, aimed at the lower eye",
+      "pivot": [
+        -2.185,
+        0.268,
+        0.743
+      ],
+      "aims_at": [
+        -2.185,
+        0.48,
+        0.531
+      ],
+      "triangles": 712,
+      "mass": {
+        "mass": 0.54,
+        "cg": [
+          -2.185,
+          0.2987,
+          0.7123
+        ],
+        "inertia_about_cg": [
+          [
+            0.0005,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.000418,
+            8.2e-05
+          ],
+          [
+            0.0,
+            8.2e-05,
+            0.000418
+          ]
+        ]
+      }
+    },
+    "damper_rod_RR": {
+      "moves": "on the top eye, aimed at the lower eye",
+      "pivot": [
+        -2.185,
+        -0.268,
+        0.743
+      ],
+      "aims_at": [
+        -2.185,
+        -0.48,
+        0.531
+      ],
+      "triangles": 712,
+      "mass": {
+        "mass": 0.54,
+        "cg": [
+          -2.185,
+          -0.2987,
+          0.7123
+        ],
+        "inertia_about_cg": [
+          [
+            0.0005,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.000418,
+            -8.2e-05
+          ],
+          [
+            0.0,
+            -8.2e-05,
+            0.000418
+          ]
+        ]
+      }
+    },
+    "drive_shaft_RL": {
+      "moves": "from the differential's joint, aimed at the hub's joint; plunges",
+      "pivot": [
+        -2.185,
+        0.13,
+        0.35
+      ],
+      "aims_at": [
+        -2.185,
+        0.5,
+        0.347
+      ],
+      "triangles": 184,
+      "mass": {
+        "mass": 3.59,
+        "cg": [
+          -2.185,
+          0.2836,
+          0.3493
+        ],
+        "inertia_about_cg": [
+          [
+            0.04116,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.000795,
+            0.000338
+          ],
+          [
+            0.0,
+            0.000338,
+            0.041157
+          ]
+        ]
+      }
+    },
+    "drive_shaft_RR": {
+      "moves": "from the differential's joint, aimed at the hub's joint; plunges",
+      "pivot": [
+        -2.185,
+        -0.13,
+        0.35
+      ],
+      "aims_at": [
+        -2.185,
+        -0.5,
+        0.347
+      ],
+      "triangles": 184,
+      "mass": {
+        "mass": 3.59,
+        "cg": [
+          -2.185,
+          -0.2836,
+          0.3493
+        ],
+        "inertia_about_cg": [
+          [
+            0.04116,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.000795,
+            -0.000338
+          ],
+          [
+            0.0,
+            -0.000338,
+            0.041157
+          ]
+        ]
+      }
+    },
+    "driver": {
+      "moves": "fixed: seated (the driver's limbs are their own nodes, driver_*)",
+      "occupant": true,
+      "triangles": 17844,
+      "mass": {
+        "mass": 49.29,
+        "cg": [
+          -0.7401,
+          0.27,
+          0.6841
+        ],
+        "inertia_about_cg": [
+          [
+            2.543958,
+            -0.0,
+            0.502183
+          ],
+          [
+            -0.0,
+            2.490474,
+            0.0
+          ],
+          [
+            0.502183,
+            0.0,
+            0.557939
+          ]
+        ]
+      }
+    },
+    "driver_foot_left": {
+      "control": "driver",
+      "pivot": [
+        0.11542,
+        0.37,
+        0.33292
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_left",
+        "part": "end",
+        "root": [
+          -0.68,
+          0.36,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 6348,
+      "mass": {
+        "mass": 1.35,
+        "cg": [
+          0.1802,
+          0.3735,
+          0.3128
+        ],
+        "inertia_about_cg": [
+          [
+            0.001493,
+            -0.000139,
+            -0.001452
+          ],
+          [
+            -0.000139,
+            0.004395,
+            -6.9e-05
+          ],
+          [
+            -0.001452,
+            -6.9e-05,
+            0.00387
+          ]
+        ]
+      }
+    },
+    "driver_foot_right": {
+      "control": "driver",
+      "pivot": [
+        0.11542,
+        0.19,
+        0.33292
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_right",
+        "part": "end",
+        "root": [
+          -0.68,
+          0.18,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          -0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 6348,
+      "mass": {
+        "mass": 1.35,
+        "cg": [
+          0.1802,
+          0.1865,
+          0.3128
+        ],
+        "inertia_about_cg": [
+          [
+            0.001493,
+            0.000139,
+            -0.001452
+          ],
+          [
+            0.000139,
+            0.004395,
+            6.9e-05
+          ],
+          [
+            -0.001452,
+            6.9e-05,
+            0.00387
+          ]
+        ]
+      }
+    },
+    "driver_forearm_left": {
+      "control": "driver",
+      "pivot": [
+        -0.59067,
+        0.65241,
+        0.87774
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_left",
+        "part": "lower",
+        "root": [
+          -0.80164,
+          0.455,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          1.0,
+          0.3
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.44,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.455,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)"
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 1248,
+      "mass": {
+        "mass": 1.36,
+        "cg": [
+          -0.5318,
+          0.5707,
+          0.8344
+        ],
+        "inertia_about_cg": [
+          [
+            0.005754,
+            0.002793,
+            0.001483
+          ],
+          [
+            0.002793,
+            0.003909,
+            -0.002081
+          ],
+          [
+            0.001483,
+            -0.002081,
+            0.006725
+          ]
+        ]
+      }
+    },
+    "driver_forearm_right": {
+      "control": "driver",
+      "pivot": [
+        -0.65254,
+        0.085,
+        0.6041
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_right",
+        "part": "lower",
+        "root": [
+          -0.80164,
+          0.085,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          0.0,
+          -1.0
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.1,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.085,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)",
+          "knob0": [
+            -0.415,
+            0.03,
+            0.617
+          ],
+          "hbgrip0": [
+            -0.58591,
+            0.01766,
+            0.53277
+          ],
+          "hbdir0": [
+            -0.53531,
+            -0.17033,
+            0.8273
+          ]
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 1248,
+      "mass": {
+        "mass": 1.36,
+        "cg": [
+          -0.568,
+          0.085,
+          0.674
+        ],
+        "inertia_about_cg": [
+          [
+            0.003623,
+            -0.0,
+            -0.003427
+          ],
+          [
+            -0.0,
+            0.00783,
+            -0.0
+          ],
+          [
+            -0.003427,
+            -0.0,
+            0.004935
+          ]
+        ]
+      }
+    },
+    "driver_hand_left": {
+      "control": "driver",
+      "pivot": [
+        -0.4483,
+        0.455,
+        0.77294
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_left",
+        "part": "end",
+        "root": [
+          -0.80164,
+          0.455,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          1.0,
+          0.3
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.44,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.455,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)"
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 3608,
+      "mass": {
+        "mass": 0.51,
+        "cg": [
+          -0.427,
+          0.453,
+          0.7672
+        ],
+        "inertia_about_cg": [
+          [
+            0.000225,
+            -0.0,
+            -3e-05
+          ],
+          [
+            -0.0,
+            0.000199,
+            -0.0
+          ],
+          [
+            -3e-05,
+            -0.0,
+            0.000121
+          ]
+        ]
+      }
+    },
+    "driver_hand_right": {
+      "control": "driver",
+      "pivot": [
+        -0.4483,
+        0.085,
+        0.77294
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_right",
+        "part": "end",
+        "root": [
+          -0.80164,
+          0.085,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          0.0,
+          -1.0
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.1,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.085,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)",
+          "knob0": [
+            -0.415,
+            0.03,
+            0.617
+          ],
+          "hbgrip0": [
+            -0.58591,
+            0.01766,
+            0.53277
+          ],
+          "hbdir0": [
+            -0.53531,
+            -0.17033,
+            0.8273
+          ]
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 3608,
+      "mass": {
+        "mass": 0.51,
+        "cg": [
+          -0.427,
+          0.087,
+          0.7672
+        ],
+        "inertia_about_cg": [
+          [
+            0.000225,
+            0.0,
+            -3e-05
+          ],
+          [
+            0.0,
+            0.000199,
+            -0.0
+          ],
+          [
+            -3e-05,
+            -0.0,
+            0.000121
+          ]
+        ]
+      }
+    },
+    "driver_shank_left": {
+      "control": "driver",
+      "pivot": [
+        -0.26302,
+        0.38976,
+        0.53612
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_left",
+        "part": "lower",
+        "root": [
+          -0.68,
+          0.36,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 1248,
+      "mass": {
+        "mass": 3.95,
+        "cg": [
+          -0.1061,
+          0.3816,
+          0.4519
+        ],
+        "inertia_about_cg": [
+          [
+            0.016361,
+            0.002193,
+            0.022494
+          ],
+          [
+            0.002193,
+            0.058538,
+            -0.001203
+          ],
+          [
+            0.022494,
+            -0.001203,
+            0.04618
+          ]
+        ]
+      }
+    },
+    "driver_shank_right": {
+      "control": "driver",
+      "pivot": [
+        -0.26241,
+        0.15949,
+        0.53594
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_right",
+        "part": "lower",
+        "root": [
+          -0.68,
+          0.18,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          -0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 1248,
+      "mass": {
+        "mass": 3.95,
+        "cg": [
+          -0.1057,
+          0.1721,
+          0.4518
+        ],
+        "inertia_about_cg": [
+          [
+            0.016497,
+            -0.003381,
+            0.022437
+          ],
+          [
+            -0.003381,
+            0.058377,
+            0.001855
+          ],
+          [
+            0.022437,
+            0.001855,
+            0.046204
+          ]
+        ]
+      }
+    },
+    "driver_thigh_left": {
+      "control": "driver",
+      "pivot": [
+        -0.68,
+        0.36,
+        0.39884
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_left",
+        "part": "upper",
+        "root": [
+          -0.68,
+          0.36,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 3000,
+      "mass": {
+        "mass": 8.5,
+        "cg": [
+          -0.5031,
+          0.3726,
+          0.4571
+        ],
+        "inertia_about_cg": [
+          [
+            0.031947,
+            -0.008341,
+            -0.039059
+          ],
+          [
+            -0.008341,
+            0.149427,
+            -0.003049
+          ],
+          [
+            -0.039059,
+            -0.003049,
+            0.137795
+          ]
+        ]
+      }
+    },
+    "driver_thigh_right": {
+      "control": "driver",
+      "pivot": [
+        -0.68,
+        0.18,
+        0.39884
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "leg_right",
+        "part": "upper",
+        "root": [
+          -0.68,
+          0.18,
+          0.39884
+        ],
+        "bones": [
+          0.44,
+          0.43
+        ],
+        "pole": [
+          0.3,
+          -0.15,
+          1.0
+        ],
+        "geometry": {
+          "sole": 0.19,
+          "ank_s": 0.055,
+          "ank_u": 0.087,
+          "floor_z": 0.23,
+          "pads": {
+            "throttle": [
+              0.276,
+              0.19,
+              0.33
+            ],
+            "brake": [
+              0.276,
+              0.27,
+              0.33
+            ],
+            "clutch": [
+              0.276,
+              0.37,
+              0.33
+            ]
+          }
+        },
+        "note": "ball of the foot on the pedal's pad (left: clutch; right: throttle, or the brake while braking), heel on the floor, lifted when out of reach",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 3000,
+      "mass": {
+        "mass": 8.5,
+        "cg": [
+          -0.5029,
+          0.1713,
+          0.457
+        ],
+        "inertia_about_cg": [
+          [
+            0.03159,
+            0.005712,
+            -0.039041
+          ],
+          [
+            0.005712,
+            0.149827,
+            0.002252
+          ],
+          [
+            -0.039041,
+            0.002252,
+            0.137751
+          ]
+        ]
+      }
+    },
+    "driver_upper_arm_left": {
+      "control": "driver",
+      "pivot": [
+        -0.80164,
+        0.455,
+        0.85283
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_left",
+        "part": "upper",
+        "root": [
+          -0.80164,
+          0.455,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          1.0,
+          0.3
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.44,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.455,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)"
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 2640,
+      "mass": {
+        "mass": 2.38,
+        "cg": [
+          -0.7085,
+          0.5422,
+          0.8638
+        ],
+        "inertia_about_cg": [
+          [
+            0.010265,
+            -0.008357,
+            -0.001055
+          ],
+          [
+            -0.008357,
+            0.011376,
+            -0.000987
+          ],
+          [
+            -0.001055,
+            -0.000987,
+            0.019069
+          ]
+        ]
+      }
+    },
+    "driver_upper_arm_right": {
+      "control": "driver",
+      "pivot": [
+        -0.80164,
+        0.085,
+        0.85283
+      ],
+      "motion": {
+        "type": "two_bone",
+        "limb": "arm_right",
+        "part": "upper",
+        "root": [
+          -0.80164,
+          0.085,
+          0.85283
+        ],
+        "bones": [
+          0.29,
+          0.265
+        ],
+        "pole": [
+          0.3,
+          0.0,
+          -1.0
+        ],
+        "geometry": {
+          "tip0": [
+            -0.4,
+            0.1,
+            0.76
+          ],
+          "end0": [
+            -0.4483,
+            0.085,
+            0.77294
+          ],
+          "hands_follow_rad": 0.523599,
+          "solver": "controls.hand_frame (input hand_right)",
+          "knob0": [
+            -0.415,
+            0.03,
+            0.617
+          ],
+          "hbgrip0": [
+            -0.58591,
+            0.01766,
+            0.53277
+          ],
+          "hbdir0": [
+            -0.53531,
+            -0.17033,
+            0.8273
+          ]
+        },
+        "note": "hand round the rim: the hand turns rigidly with the wheel (about its pivot and axis, by -steer) up to +/-30 deg, then the rim slides through it; the forearm and upper arm follow by the two-bone solve",
+        "solver": "controls.limb_pose"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 2640,
+      "mass": {
+        "mass": 2.38,
+        "cg": [
+          -0.7358,
+          0.085,
+          0.743
+        ],
+        "inertia_about_cg": [
+          [
+            0.014735,
+            0.0,
+            0.007442
+          ],
+          [
+            0.0,
+            0.019193,
+            -0.0
+          ],
+          [
+            0.007442,
+            -0.0,
+            0.006781
+          ]
+        ]
+      }
+    },
+    "drop_link_FL": {
+      "moves": "from the anti-roll bar arm's end, aimed at its foot on the lower arm",
+      "pivot": [
+        1.07432,
+        0.41,
+        0.14
+      ],
+      "aims_at": [
+        1.07432,
+        0.41,
+        0.17705
+      ],
+      "triangles": 404,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          1.0743,
+          0.41,
+          0.1664
+        ],
+        "inertia_about_cg": [
+          [
+            6e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            6e-06,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            1e-06
+          ]
+        ]
+      }
+    },
+    "drop_link_FR": {
+      "moves": "from the anti-roll bar arm's end, aimed at its foot on the lower arm",
+      "pivot": [
+        1.07432,
+        -0.41,
+        0.14
+      ],
+      "aims_at": [
+        1.07432,
+        -0.41,
+        0.17705
+      ],
+      "triangles": 404,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          1.0743,
+          -0.41,
+          0.1664
+        ],
+        "inertia_about_cg": [
+          [
+            6e-06,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            6e-06,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            1e-06
+          ]
+        ]
+      }
+    },
+    "fan": {
+      "moves": "spins on the water pump, belt driven from the crank's pulley",
+      "pivot": [
+        1.182,
+        -0.0,
+        0.56
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "speed_per_crank": 1.181818,
+      "triangles": 1704,
+      "mass": {
+        "mass": 1.64,
+        "cg": [
+          1.2008,
+          -0.0,
+          0.56
+        ],
+        "inertia_about_cg": [
+          [
+            0.01241,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.006611,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.006611
+          ]
+        ]
+      }
+    },
+    "gauge_needle_fuel": {
+      "control": "fuel",
+      "pivot": [
+        -0.2315,
+        -0.27,
+        0.665
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "fuel",
+        "zero": 0.0,
+        "full": 1.0,
+        "rad_per_unit": 1.57079633,
+        "clamp": [
+          0.0,
+          1.0
+        ],
+        "pivot": [
+          -0.2315,
+          -0.27,
+          0.665
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "drawn at zero; + turns clockwise as the driver sees it (right hand about +x, which points away from him)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 72,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.2325,
+          -0.2674,
+          0.6624
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gauge_needle_oil": {
+      "control": "oil",
+      "pivot": [
+        -0.2315,
+        0.38,
+        0.67
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "oil",
+        "zero": 0.0,
+        "full": 8.0,
+        "rad_per_unit": 0.58904862,
+        "clamp": [
+          0.0,
+          8.0
+        ],
+        "pivot": [
+          -0.2315,
+          0.38,
+          0.67
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "drawn at zero; + turns clockwise as the driver sees it (right hand about +x, which points away from him)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 72,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.2325,
+          0.3823,
+          0.6677
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gauge_needle_speedo": {
+      "control": "speedo",
+      "pivot": [
+        -0.2315,
+        0.0,
+        0.665
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "speedo",
+        "zero": 0.0,
+        "full": 260.0,
+        "rad_per_unit": 0.01812457,
+        "clamp": [
+          0.0,
+          260.0
+        ],
+        "pivot": [
+          -0.2315,
+          0.0,
+          0.665
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "drawn at zero; + turns clockwise as the driver sees it (right hand about +x, which points away from him)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 72,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.2325,
+          0.0029,
+          0.6621
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gauge_needle_tacho": {
+      "control": "tacho",
+      "pivot": [
+        -0.2315,
+        0.24,
+        0.705
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "tacho",
+        "zero": 0.0,
+        "full": 9000.0,
+        "rad_per_unit": 0.0005236,
+        "clamp": [
+          0.0,
+          9000.0
+        ],
+        "pivot": [
+          -0.2315,
+          0.24,
+          0.705
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "drawn at zero; + turns clockwise as the driver sees it (right hand about +x, which points away from him)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 72,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.2326,
+          0.2446,
+          0.7004
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gauge_needle_water": {
+      "control": "water",
+      "pivot": [
+        -0.2315,
+        0.16,
+        0.67
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "water",
+        "zero": 40.0,
+        "full": 120.0,
+        "rad_per_unit": 0.01963495,
+        "clamp": [
+          40.0,
+          120.0
+        ],
+        "pivot": [
+          -0.2315,
+          0.16,
+          0.67
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "drawn at zero; + turns clockwise as the driver sees it (right hand about +x, which points away from him)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 72,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.2325,
+          0.1623,
+          0.6677
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gbx_carrier": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -2.185,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 3944,
+      "mass": {
+        "mass": 4.33,
+        "cg": [
+          -2.185,
+          -0.0374,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.010907,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.006328,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.010861
+          ]
+        ]
+      }
+    },
+    "gbx_case": {
+      "moves": "fixed",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        0.0,
+        0.347
+      ],
+      "triangles": 2996,
+      "mass": {
+        "mass": 9.38,
+        "cg": [
+          -2.0219,
+          -0.0269,
+          0.3474
+        ],
+        "inertia_about_cg": [
+          [
+            0.089539,
+            0.026804,
+            -0.00245
+          ],
+          [
+            0.026804,
+            0.297271,
+            0.000698
+          ],
+          [
+            -0.00245,
+            0.000698,
+            0.316059
+          ]
+        ]
+      }
+    },
+    "gbx_gear_1": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 4084,
+      "mass": {
+        "mass": 1.31,
+        "cg": [
+          -2.0152,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.002046,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.001076,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.001076
+          ]
+        ]
+      }
+    },
+    "gbx_gear_2": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 3812,
+      "mass": {
+        "mass": 1.06,
+        "cg": [
+          -1.9906,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.001382,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000737,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.000737
+          ]
+        ]
+      }
+    },
+    "gbx_gear_3": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 3608,
+      "mass": {
+        "mass": 0.88,
+        "cg": [
+          -1.9357,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.00098,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.000531,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.000531
+          ]
+        ]
+      }
+    },
+    "gbx_gear_4": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 3404,
+      "mass": {
+        "mass": 0.71,
+        "cg": [
+          -1.9098,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.000671,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000371,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.000371
+          ]
+        ]
+      }
+    },
+    "gbx_gear_5": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 3268,
+      "mass": {
+        "mass": 0.61,
+        "cg": [
+          -1.8565,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.000514,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.00029,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.00029
+          ]
+        ]
+      }
+    },
+    "gbx_idler": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.01401,
+        0.30335
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1416,
+      "mass": {
+        "mass": 0.28,
+        "cg": [
+          -1.8253,
+          -0.014,
+          0.3033
+        ],
+        "inertia_about_cg": [
+          [
+            0.000115,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            6.5e-05,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            6.5e-05
+          ]
+        ]
+      }
+    },
+    "gbx_idler_fork": {
+      "moves": "slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.01401,
+        0.30335
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 56,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -1.8081,
+          0.0292,
+          0.3028
+        ],
+        "inertia_about_cg": [
+          [
+            3e-06,
+            -1e-06,
+            0.0
+          ],
+          [
+            -1e-06,
+            2e-06,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    "gbx_idler_shaft": {
+      "moves": "fixed",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        0.0,
+        0.347
+      ],
+      "triangles": 124,
+      "mass": {
+        "mass": 0.11,
+        "cg": [
+          -1.8155,
+          -0.014,
+          0.3033
+        ],
+        "inertia_about_cg": [
+          [
+            5e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3.3e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            3.3e-05
+          ]
+        ]
+      }
+    },
+    "gbx_input": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 9132,
+      "mass": {
+        "mass": 3.95,
+        "cg": [
+          -1.8863,
+          -0.0,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.001649,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.03743,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            0.03743
+          ]
+        ]
+      }
+    },
+    "gbx_keys_1R": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          -2.043,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            1.1e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            6e-06,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            6e-06
+          ]
+        ]
+      }
+    },
+    "gbx_keys_23": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          -1.963,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            1.1e-05,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            6e-06,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            6e-06
+          ]
+        ]
+      }
+    },
+    "gbx_keys_45": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 36,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          -1.883,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            1.1e-05,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            6e-06,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            6e-06
+          ]
+        ]
+      }
+    },
+    "gbx_output": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 7000,
+      "mass": {
+        "mass": 4.64,
+        "cg": [
+          -1.9218,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.002622,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.046092,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            0.046092
+          ]
+        ]
+      }
+    },
+    "gbx_rail_1R": {
+      "moves": "slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.057,
+        0.412
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 152,
+      "mass": {
+        "mass": 0.32,
+        "cg": [
+          -1.9246,
+          -0.055,
+          0.4108
+        ],
+        "inertia_about_cg": [
+          [
+            8.9e-05,
+            -0.000184,
+            -5.8e-05
+          ],
+          [
+            -0.000184,
+            0.002872,
+            -6e-06
+          ],
+          [
+            -5.8e-05,
+            -6e-06,
+            0.002943
+          ]
+        ]
+      }
+    },
+    "gbx_rail_23": {
+      "moves": "slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.412
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 108,
+      "mass": {
+        "mass": 0.29,
+        "cg": [
+          -1.9253,
+          -0.075,
+          0.4106
+        ],
+        "inertia_about_cg": [
+          [
+            1.9e-05,
+            0.0,
+            -2e-05
+          ],
+          [
+            0.0,
+            0.00197,
+            0.0
+          ],
+          [
+            -2e-05,
+            0.0,
+            0.001972
+          ]
+        ]
+      }
+    },
+    "gbx_rail_45": {
+      "moves": "slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.093,
+        0.412
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 108,
+      "mass": {
+        "mass": 0.3,
+        "cg": [
+          -1.9148,
+          -0.0918,
+          0.4107
+        ],
+        "inertia_about_cg": [
+          [
+            2.5e-05,
+            -1.1e-05,
+            8e-06
+          ],
+          [
+            -1.1e-05,
+            0.001979,
+            5e-06
+          ],
+          [
+            8e-06,
+            5e-06,
+            0.001986
+          ]
+        ]
+      }
+    },
+    "gbx_ring_1": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1028,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -2.0312,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            2.8e-05,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            1.4e-05,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            1.4e-05
+          ]
+        ]
+      }
+    },
+    "gbx_ring_2": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1028,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -1.9748,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            2.8e-05,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.4e-05,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            1.4e-05
+          ]
+        ]
+      }
+    },
+    "gbx_ring_3": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1028,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -1.9512,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            2.8e-05,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            1.4e-05,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            1.4e-05
+          ]
+        ]
+      }
+    },
+    "gbx_ring_4": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1028,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -1.8948,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            2.8e-05,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.4e-05,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            1.4e-05
+          ]
+        ]
+      }
+    },
+    "gbx_ring_5": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1028,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -1.8712,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            2.8e-05,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.4e-05,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            1.4e-05
+          ]
+        ]
+      }
+    },
+    "gbx_rocker": {
+      "moves": "turns",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.782,
+        0.04,
+        0.377
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 12,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          -1.782,
+          0.04,
+          0.357
+        ],
+        "inertia_about_cg": [
+          [
+            4.2e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            4.2e-05,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "gbx_selector": {
+      "moves": "slides turns",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.468
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 104,
+      "mass": {
+        "mass": 0.09,
+        "cg": [
+          -1.7664,
+          -0.075,
+          0.4643
+        ],
+        "inertia_about_cg": [
+          [
+            1.2e-05,
+            0.0,
+            -7e-06
+          ],
+          [
+            0.0,
+            4.6e-05,
+            0.0
+          ],
+          [
+            -7e-06,
+            0.0,
+            3.6e-05
+          ]
+        ]
+      }
+    },
+    "gbx_side_left": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -2.185,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 1016,
+      "mass": {
+        "mass": 0.8,
+        "cg": [
+          -2.185,
+          0.0668,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.001094,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.000109,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.001094
+          ]
+        ]
+      }
+    },
+    "gbx_side_right": {
+      "moves": "spins",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -2.185,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 1016,
+      "mass": {
+        "mass": 0.8,
+        "cg": [
+          -2.185,
+          -0.0668,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.001094,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            0.000109,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.001094
+          ]
+        ]
+      }
+    },
+    "gbx_sleeve_1R": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1112,
+      "mass": {
+        "mass": 0.28,
+        "cg": [
+          -2.043,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.000511,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000261,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.000261
+          ]
+        ]
+      }
+    },
+    "gbx_sleeve_23": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1112,
+      "mass": {
+        "mass": 0.28,
+        "cg": [
+          -1.963,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.000511,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.000261,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.000261
+          ]
+        ]
+      }
+    },
+    "gbx_sleeve_45": {
+      "moves": "spins slides",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -1.76,
+        -0.075,
+        0.347
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1112,
+      "mass": {
+        "mass": 0.28,
+        "cg": [
+          -1.883,
+          -0.075,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.000511,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            0.000261,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.000261
+          ]
+        ]
+      }
+    },
+    "gbx_spider_lower": {
+      "moves": "spins turns",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -2.185,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "turns_about": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "note": "as spider_upper, on the pin's -Z arm (so it turns the other way in space)",
+      "triangles": 516,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          -2.185,
+          -0.0,
+          0.3251
+        ],
+        "inertia_about_cg": [
+          [
+            2e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            2e-06,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    "gbx_spider_upper": {
+      "moves": "spins turns",
+      "component": "gearbox",
+      "spec": "gearbox_spec.json",
+      "pivot": [
+        -2.185,
+        0.0,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "turns_about": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "note": "goes round with the carrier (about axis) and turns on the cross pin (its +Z arm, about turns_about at the carrier's angle) at (right side - left side) x side teeth / spider teeth / 2",
+      "triangles": 516,
+      "mass": {
+        "mass": 0.04,
+        "cg": [
+          -2.185,
+          -0.0,
+          0.3689
+        ],
+        "inertia_about_cg": [
+          [
+            2e-06,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            2e-06,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    "gear_lever": {
+      "control": "gear",
+      "pivot": [
+        -0.43,
+        0.0,
+        0.45
+      ],
+      "motion": {
+        "type": "gate",
+        "input": "gear",
+        "pivot": [
+          -0.43,
+          0.0,
+          0.45
+        ],
+        "turns": {
+          "N": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": 0.0
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": 0.0
+            }
+          ],
+          "R": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": -0.174533
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": 0.260064
+            }
+          ],
+          "1": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": -0.174533
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": -0.260064
+            }
+          ],
+          "2": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": 0.0
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": 0.260064
+            }
+          ],
+          "3": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": 0.0
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": -0.260064
+            }
+          ],
+          "4": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": 0.174533
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": 0.260064
+            }
+          ],
+          "5": [
+            {
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "rad": 0.174533
+            },
+            {
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "rad": -0.260064
+            }
+          ]
+        },
+        "note": "applied about the pivot: the across turn after the along turn (matrix across @ along)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 2104,
+      "mass": {
+        "mass": 0.35,
+        "cg": [
+          -0.4242,
+          0.0116,
+          0.5184
+        ],
+        "inertia_about_cg": [
+          [
+            0.001519,
+            -2.7e-05,
+            -0.000132
+          ],
+          [
+            -2.7e-05,
+            0.001477,
+            -0.000263
+          ],
+          [
+            -0.000132,
+            -0.000263,
+            8.7e-05
+          ]
+        ]
+      }
+    },
+    "handbrake_cable_RL": {
+      "moves": "stretches from the frame's guide to the caliper",
+      "pivot": [
+        -2.23,
+        0.32,
+        0.455
+      ],
+      "aims_at": [
+        -2.331,
+        0.57,
+        0.36
+      ],
+      "triangles": 76,
+      "mass": {
+        "mass": 0.07,
+        "cg": [
+          -2.2805,
+          0.445,
+          0.4075
+        ],
+        "inertia_about_cg": [
+          [
+            0.000395,
+            0.000139,
+            -5.3e-05
+          ],
+          [
+            0.000139,
+            0.000107,
+            0.000131
+          ],
+          [
+            -5.3e-05,
+            0.000131,
+            0.000402
+          ]
+        ]
+      }
+    },
+    "handbrake_cable_RR": {
+      "moves": "stretches from the frame's guide to the caliper",
+      "pivot": [
+        -2.23,
+        -0.32,
+        0.455
+      ],
+      "aims_at": [
+        -2.331,
+        -0.57,
+        0.36
+      ],
+      "triangles": 76,
+      "mass": {
+        "mass": 0.07,
+        "cg": [
+          -2.2805,
+          -0.445,
+          0.4075
+        ],
+        "inertia_about_cg": [
+          [
+            0.000395,
+            -0.000139,
+            -5.3e-05
+          ],
+          [
+            -0.000139,
+            0.000107,
+            -0.000131
+          ],
+          [
+            -5.3e-05,
+            -0.000131,
+            0.000402
+          ]
+        ]
+      }
+    },
+    "handbrake_equaliser": {
+      "control": "handbrake",
+      "a": [
+        -0.52141,
+        0.03819,
+        0.43309
+      ],
+      "b": [
+        -0.6,
+        0.04,
+        0.4
+      ],
+      "pivot": [
+        -0.52141,
+        0.03819,
+        0.43309
+      ],
+      "motion": {
+        "type": "slide",
+        "input": "handbrake",
+        "table_input_vector": [
+          [
+            0.0,
+            [
+              0.0,
+              -0.0,
+              0.0
+            ]
+          ],
+          [
+            0.1,
+            [
+              0.00188,
+              -4e-05,
+              0.00079
+            ]
+          ],
+          [
+            0.2,
+            [
+              0.00377,
+              -9e-05,
+              0.00159
+            ]
+          ],
+          [
+            0.3,
+            [
+              0.00567,
+              -0.00013,
+              0.00239
+            ]
+          ],
+          [
+            0.4,
+            [
+              0.00757,
+              -0.00017,
+              0.00319
+            ]
+          ],
+          [
+            0.5,
+            [
+              0.00947,
+              -0.00022,
+              0.00399
+            ]
+          ],
+          [
+            0.6,
+            [
+              0.01136,
+              -0.00026,
+              0.00478
+            ]
+          ],
+          [
+            0.7,
+            [
+              0.01323,
+              -0.00031,
+              0.00557
+            ]
+          ],
+          [
+            0.8,
+            [
+              0.01509,
+              -0.00035,
+              0.00636
+            ]
+          ],
+          [
+            0.9,
+            [
+              0.01693,
+              -0.00039,
+              0.00713
+            ]
+          ],
+          [
+            1.0,
+            [
+              0.01874,
+              -0.00043,
+              0.00789
+            ]
+          ]
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 360,
+      "mass": {
+        "mass": 0.05,
+        "cg": [
+          -0.6,
+          0.04,
+          0.4
+        ],
+        "inertia_about_cg": [
+          [
+            3e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3e-06,
+            -0.0
+          ],
+          [
+            0.0,
+            -0.0,
+            3e-06
+          ]
+        ]
+      }
+    },
+    "handbrake_lever": {
+      "control": "handbrake",
+      "pivot": [
+        -0.5,
+        0.045,
+        0.4
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "handbrake",
+        "rad_per_unit": 0.523599,
+        "pivot": [
+          -0.5,
+          0.045,
+          0.4
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 136,
+      "mass": {
+        "mass": 0.49,
+        "cg": [
+          -0.5589,
+          0.0262,
+          0.4911
+        ],
+        "inertia_about_cg": [
+          [
+            0.001321,
+            -0.000165,
+            0.000804
+          ],
+          [
+            -0.000165,
+            0.001789,
+            0.000256
+          ],
+          [
+            0.000804,
+            0.000256,
+            0.000599
+          ]
+        ]
+      }
+    },
+    "handbrake_wire_equaliser_L": {
+      "control": "handbrake",
+      "a": [
+        -0.66,
+        0.06,
+        0.4
+      ],
+      "b": [
+        -0.6,
+        0.04,
+        0.4
+      ],
+      "pivot": [
+        -0.66,
+        0.06,
+        0.4
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            -0.66,
+            0.06,
+            0.4
+          ],
+          "rides": "body"
+        },
+        "end_b": {
+          "at": [
+            -0.6,
+            0.04,
+            0.4
+          ],
+          "rides": "handbrake_equaliser"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          -0.63,
+          0.05,
+          0.4
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            1e-06,
+            -0.0
+          ],
+          [
+            1e-06,
+            3e-06,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            3e-06
+          ]
+        ]
+      }
+    },
+    "handbrake_wire_equaliser_R": {
+      "control": "handbrake",
+      "a": [
+        -0.66,
+        -0.06,
+        0.4
+      ],
+      "b": [
+        -0.6,
+        0.04,
+        0.4
+      ],
+      "pivot": [
+        -0.66,
+        -0.06,
+        0.4
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            -0.66,
+            -0.06,
+            0.4
+          ],
+          "rides": "body"
+        },
+        "end_b": {
+          "at": [
+            -0.6,
+            0.04,
+            0.4
+          ],
+          "rides": "handbrake_equaliser"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.02,
+        "cg": [
+          -0.63,
+          -0.01,
+          0.4
+        ],
+        "inertia_about_cg": [
+          [
+            1.5e-05,
+            -9e-06,
+            0.0
+          ],
+          [
+            -9e-06,
+            5e-06,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            2e-05
+          ]
+        ]
+      }
+    },
+    "handbrake_wire_lever": {
+      "control": "handbrake",
+      "a": [
+        -0.52141,
+        0.03819,
+        0.43309
+      ],
+      "b": [
+        -0.6,
+        0.04,
+        0.4
+      ],
+      "pivot": [
+        -0.52141,
+        0.03819,
+        0.43309
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": false,
+        "end_a": {
+          "at": [
+            -0.52141,
+            0.03819,
+            0.43309
+          ],
+          "rides": "handbrake_lever"
+        },
+        "end_b": {
+          "at": [
+            -0.6,
+            0.04,
+            0.4
+          ],
+          "rides": "handbrake_equaliser"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          -0.5607,
+          0.0391,
+          0.4165
+        ],
+        "inertia_about_cg": [
+          [
+            1e-06,
+            0.0,
+            -3e-06
+          ],
+          [
+            0.0,
+            8e-06,
+            0.0
+          ],
+          [
+            -3e-06,
+            0.0,
+            7e-06
+          ]
+        ]
+      }
+    },
+    "lower_arm_FL": {
+      "moves": "turns about axis",
+      "pivot": [
+        1.155,
+        0.27,
+        0.185
+      ],
+      "axis_to": [
+        0.785,
+        0.27,
+        0.185
+      ],
+      "ball": [
+        0.985,
+        0.565,
+        0.195
+      ],
+      "triangles": 228,
+      "mass": {
+        "mass": 0.77,
+        "cg": [
+          0.976,
+          0.4224,
+          0.1902
+        ],
+        "inertia_about_cg": [
+          [
+            0.004898,
+            -0.000321,
+            -1.1e-05
+          ],
+          [
+            -0.000321,
+            0.007742,
+            -0.000164
+          ],
+          [
+            -1.1e-05,
+            -0.000164,
+            0.01257
+          ]
+        ]
+      }
+    },
+    "lower_arm_FR": {
+      "moves": "turns about axis",
+      "pivot": [
+        1.155,
+        -0.27,
+        0.185
+      ],
+      "axis_to": [
+        0.785,
+        -0.27,
+        0.185
+      ],
+      "ball": [
+        0.985,
+        -0.565,
+        0.195
+      ],
+      "triangles": 228,
+      "mass": {
+        "mass": 0.77,
+        "cg": [
+          0.976,
+          -0.4224,
+          0.1902
+        ],
+        "inertia_about_cg": [
+          [
+            0.004898,
+            0.000321,
+            -1.1e-05
+          ],
+          [
+            0.000321,
+            0.007742,
+            0.000164
+          ],
+          [
+            -1.1e-05,
+            0.000164,
+            0.01257
+          ]
+        ]
+      }
+    },
+    "lower_arm_RL": {
+      "moves": "turns about axis",
+      "pivot": [
+        -2.015,
+        0.235,
+        0.2427
+      ],
+      "axis_to": [
+        -2.335,
+        0.235,
+        0.2427
+      ],
+      "ball": [
+        -2.185,
+        0.56,
+        0.2075
+      ],
+      "triangles": 184,
+      "mass": {
+        "mass": 0.68,
+        "cg": [
+          -2.179,
+          0.3975,
+          0.2251
+        ],
+        "inertia_about_cg": [
+          [
+            0.006122,
+            0.00022,
+            -2.4e-05
+          ],
+          [
+            0.00022,
+            0.005962,
+            0.00065
+          ],
+          [
+            -2.4e-05,
+            0.00065,
+            0.011889
+          ]
+        ]
+      }
+    },
+    "lower_arm_RR": {
+      "moves": "turns about axis",
+      "pivot": [
+        -2.015,
+        -0.235,
+        0.2427
+      ],
+      "axis_to": [
+        -2.335,
+        -0.235,
+        0.2427
+      ],
+      "ball": [
+        -2.185,
+        -0.56,
+        0.2075
+      ],
+      "triangles": 184,
+      "mass": {
+        "mass": 0.68,
+        "cg": [
+          -2.179,
+          -0.3975,
+          0.2251
+        ],
+        "inertia_about_cg": [
+          [
+            0.006122,
+            -0.00022,
+            -2.4e-05
+          ],
+          [
+            -0.00022,
+            0.005962,
+            -0.00065
+          ],
+          [
+            -2.4e-05,
+            -0.00065,
+            0.011889
+          ]
+        ]
+      }
+    },
+    "passenger": {
+      "moves": "fixed: seated (the driver's limbs are their own nodes, driver_*)",
+      "occupant": true,
+      "triangles": 49484,
+      "mass": {
+        "mass": 66.31,
+        "cg": [
+          -0.6167,
+          -0.2687,
+          0.5863
+        ],
+        "inertia_about_cg": [
+          [
+            2.886155,
+            -0.009767,
+            1.479781
+          ],
+          [
+            -0.009767,
+            5.347285,
+            -0.001431
+          ],
+          [
+            1.479781,
+            -0.001431,
+            3.468481
+          ]
+        ]
+      }
+    },
+    "pedal_brake": {
+      "control": "brake",
+      "pivot": [
+        0.39,
+        0.27,
+        0.26
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "brake",
+        "rad_per_unit": 0.349066,
+        "pivot": [
+          0.39,
+          0.27,
+          0.26
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 228,
+      "mass": {
+        "mass": 0.27,
+        "cg": [
+          0.3381,
+          0.27,
+          0.298
+        ],
+        "inertia_about_cg": [
+          [
+            0.000169,
+            -0.0,
+            0.000227
+          ],
+          [
+            -0.0,
+            0.000536,
+            0.0
+          ],
+          [
+            0.000227,
+            0.0,
+            0.000391
+          ]
+        ]
+      }
+    },
+    "pedal_clutch": {
+      "control": "clutch",
+      "pivot": [
+        0.39,
+        0.37,
+        0.26
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "clutch",
+        "rad_per_unit": 0.436332,
+        "pivot": [
+          0.39,
+          0.37,
+          0.26
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 228,
+      "mass": {
+        "mass": 0.27,
+        "cg": [
+          0.338,
+          0.37,
+          0.298
+        ],
+        "inertia_about_cg": [
+          [
+            0.00017,
+            -0.0,
+            0.000227
+          ],
+          [
+            -0.0,
+            0.000534,
+            0.0
+          ],
+          [
+            0.000227,
+            0.0,
+            0.000388
+          ]
+        ]
+      }
+    },
+    "pedal_throttle": {
+      "control": "throttle",
+      "pivot": [
+        0.39,
+        0.19,
+        0.26
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "throttle",
+        "rad_per_unit": 0.417441,
+        "pivot": [
+          0.39,
+          0.19,
+          0.26
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 152,
+      "mass": {
+        "mass": 0.21,
+        "cg": [
+          0.3342,
+          0.19,
+          0.2988
+        ],
+        "inertia_about_cg": [
+          [
+            0.000112,
+            0.0,
+            0.000148
+          ],
+          [
+            0.0,
+            0.000325,
+            -0.0
+          ],
+          [
+            0.000148,
+            -0.0,
+            0.000224
+          ]
+        ]
+      }
+    },
+    "propshaft": {
+      "moves": "spins with the clutch's shaft and the gearbox's input (the drivetrain's I)",
+      "pivot": [
+        0.339,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        -0.99994,
+        0.0,
+        -0.01131
+      ],
+      "speed_per_input": 1.0,
+      "triangles": 812,
+      "mass": {
+        "mass": 5.11,
+        "cg": [
+          -0.678,
+          0.0,
+          0.3585
+        ],
+        "inertia_about_cg": [
+          [
+            0.001788,
+            0.0,
+            -0.03319
+          ],
+          [
+            0.0,
+            2.936915,
+            0.0
+          ],
+          [
+            -0.03319,
+            0.0,
+            2.936535
+          ]
+        ]
+      }
+    },
+    "pull_start_cord": {
+      "control": "pull_start",
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "a": [
+        -0.208,
+        -0.06,
+        0.63
+      ],
+      "b": [
+        -0.218,
+        -0.06,
+        0.63
+      ],
+      "pivot": [
+        -0.208,
+        -0.06,
+        0.63
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            -0.208,
+            -0.06,
+            0.63
+          ],
+          "rides": "body"
+        },
+        "end_b": {
+          "at": [
+            -0.218,
+            -0.06,
+            0.63
+          ],
+          "rides": "pull_start_handle"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 28,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          -0.213,
+          -0.06,
+          0.63
+        ],
+        "inertia_about_cg": [
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "pull_start_handle": {
+      "control": "pull_start",
+      "pivot": [
+        -0.212,
+        -0.06,
+        0.63
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "slide",
+        "input": "pull_start",
+        "vector_per_unit": [
+          -0.12,
+          0.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 88,
+      "mass": {
+        "mass": 0.14,
+        "cg": [
+          -0.2437,
+          -0.06,
+          0.63
+        ],
+        "inertia_about_cg": [
+          [
+            3.7e-05,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            1.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4.7e-05
+          ]
+        ]
+      }
+    },
+    "pushrod_brake": {
+      "control": "brake",
+      "pivot": [
+        0.39,
+        0.27,
+        0.26
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "a": [
+        0.38411,
+        0.27,
+        0.29339
+      ],
+      "b": [
+        0.48411,
+        0.27,
+        0.29391
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": false,
+        "end_a": {
+          "at": [
+            0.38411,
+            0.27,
+            0.29339
+          ],
+          "rides": "pedal_brake"
+        },
+        "end_b": {
+          "at": [
+            0.48411,
+            0.27,
+            0.29391
+          ],
+          "rides": "body",
+          "slides_along": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "note": "the end in the cylinder's bore keeps on its axis; the rod keeps its length"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.06,
+        "cg": [
+          0.4341,
+          0.27,
+          0.2936
+        ],
+        "inertia_about_cg": [
+          [
+            1e-06,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            5.1e-05,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            5.1e-05
+          ]
+        ]
+      }
+    },
+    "pushrod_clutch": {
+      "control": "clutch",
+      "pivot": [
+        0.39,
+        0.37,
+        0.26
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "a": [
+        0.38266,
+        0.37,
+        0.2931
+      ],
+      "b": [
+        0.48266,
+        0.37,
+        0.29391
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": false,
+        "end_a": {
+          "at": [
+            0.38266,
+            0.37,
+            0.2931
+          ],
+          "rides": "pedal_clutch"
+        },
+        "end_b": {
+          "at": [
+            0.48266,
+            0.37,
+            0.29391
+          ],
+          "rides": "body",
+          "slides_along": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "note": "the end in the cylinder's bore keeps on its axis; the rod keeps its length"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.06,
+        "cg": [
+          0.4327,
+          0.37,
+          0.2935
+        ],
+        "inertia_about_cg": [
+          [
+            1e-06,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            5.1e-05,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            5.1e-05
+          ]
+        ]
+      }
+    },
+    "rack": {
+      "moves": "slides along y: rack_m_per_rad times the steering wheel's angle (controls.steer)",
+      "pivot": [
+        1.1,
+        0.0,
+        0.2675
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "triangles": 796,
+      "mass": {
+        "mass": 1.57,
+        "cg": [
+          1.1,
+          0.0,
+          0.2675
+        ],
+        "inertia_about_cg": [
+          [
+            0.05279,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            8.2e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.05279
+          ]
+        ]
+      }
+    },
+    "shift_rod": {
+      "control": "gear",
+      "pivot": [
+        -0.43,
+        0.0,
+        0.45
+      ],
+      "a": [
+        -0.43,
+        0.0,
+        0.415
+      ],
+      "motion": {
+        "type": "slide_turn",
+        "input": "gear",
+        "pivot": [
+          -0.51,
+          0.0,
+          0.39981
+        ],
+        "axis": [
+          0.99657,
+          0.06126,
+          -0.0557
+        ],
+        "slide_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "per_gear": {
+          "N": {
+            "slide_x": 0.0,
+            "turn_rad": -0.0
+          },
+          "R": {
+            "slide_x": -0.009,
+            "turn_rad": 0.396887
+          },
+          "1": {
+            "slide_x": 0.009,
+            "turn_rad": 0.396887
+          },
+          "2": {
+            "slide_x": -0.009,
+            "turn_rad": -0.0
+          },
+          "3": {
+            "slide_x": 0.009,
+            "turn_rad": -0.0
+          },
+          "4": {
+            "slide_x": -0.009,
+            "turn_rad": -0.396887
+          },
+          "5": {
+            "slide_x": 0.009,
+            "turn_rad": -0.396887
+          }
+        },
+        "note": "turn about axis through pivot, then slide along x; the selector in the gearbox turns and slides the same (its spec's turn_by_rail)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 404,
+      "mass": {
+        "mass": 1.05,
+        "cg": [
+          -1.1293,
+          -0.0381,
+          0.4344
+        ],
+        "inertia_about_cg": [
+          [
+            0.000948,
+            -0.008277,
+            0.007526
+          ],
+          [
+            -0.008277,
+            0.135081,
+            0.000463
+          ],
+          [
+            0.007526,
+            0.000463,
+            0.135169
+          ]
+        ]
+      }
+    },
+    "shift_shaft": {
+      "control": "gear",
+      "pivot": [
+        -0.43,
+        0.0,
+        0.45
+      ],
+      "a": [
+        -0.43,
+        0.0,
+        0.415
+      ],
+      "motion": {
+        "type": "slide_turn",
+        "input": "gear",
+        "pivot": [
+          -0.43,
+          0.0,
+          0.39981
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "slide_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "per_gear": {
+          "N": {
+            "slide_x": 0.0,
+            "turn_rad": -0.0
+          },
+          "R": {
+            "slide_x": -0.009,
+            "turn_rad": 0.396887
+          },
+          "1": {
+            "slide_x": 0.009,
+            "turn_rad": 0.396887
+          },
+          "2": {
+            "slide_x": -0.009,
+            "turn_rad": -0.0
+          },
+          "3": {
+            "slide_x": 0.009,
+            "turn_rad": -0.0
+          },
+          "4": {
+            "slide_x": -0.009,
+            "turn_rad": -0.396887
+          },
+          "5": {
+            "slide_x": 0.009,
+            "turn_rad": -0.396887
+          }
+        },
+        "note": "turn about axis through pivot, then slide along x; the selector in the gearbox turns and slides the same (its spec's turn_by_rail)"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 460,
+      "mass": {
+        "mass": 0.13,
+        "cg": [
+          -0.461,
+          0.0,
+          0.4034
+        ],
+        "inertia_about_cg": [
+          [
+            7e-06,
+            0.0,
+            -1.4e-05
+          ],
+          [
+            0.0,
+            0.000131,
+            -0.0
+          ],
+          [
+            -1.4e-05,
+            -0.0,
+            0.000129
+          ]
+        ]
+      }
+    },
+    "spring_FL": {
+      "moves": "stretches between the eyes",
+      "pivot": [
+        0.985,
+        0.45,
+        0.21
+      ],
+      "aims_at": [
+        0.985,
+        0.33,
+        0.625
+      ],
+      "triangles": 4080,
+      "mass": {
+        "mass": 1.08,
+        "cg": [
+          0.9842,
+          0.3873,
+          0.4297
+        ],
+        "inertia_about_cg": [
+          [
+            0.009,
+            -2e-06,
+            4e-06
+          ],
+          [
+            -2e-06,
+            0.00838,
+            0.00214
+          ],
+          [
+            4e-06,
+            0.00214,
+            0.001617
+          ]
+        ]
+      }
+    },
+    "spring_FR": {
+      "moves": "stretches between the eyes",
+      "pivot": [
+        0.985,
+        -0.45,
+        0.21
+      ],
+      "aims_at": [
+        0.985,
+        -0.33,
+        0.625
+      ],
+      "triangles": 4080,
+      "mass": {
+        "mass": 1.08,
+        "cg": [
+          0.9842,
+          -0.3858,
+          0.4293
+        ],
+        "inertia_about_cg": [
+          [
+            0.009,
+            1e-06,
+            5e-06
+          ],
+          [
+            1e-06,
+            0.008385,
+            -0.002131
+          ],
+          [
+            5e-06,
+            -0.002131,
+            0.001612
+          ]
+        ]
+      }
+    },
+    "spring_RL": {
+      "moves": "stretches between the eyes",
+      "pivot": [
+        -2.185,
+        0.48,
+        0.531
+      ],
+      "aims_at": [
+        -2.185,
+        0.268,
+        0.743
+      ],
+      "triangles": 3840,
+      "mass": {
+        "mass": 1.12,
+        "cg": [
+          -2.185,
+          0.3669,
+          0.6441
+        ],
+        "inertia_about_cg": [
+          [
+            0.00395,
+            7.8e-05,
+            -7.8e-05
+          ],
+          [
+            7.8e-05,
+            0.002482,
+            0.001389
+          ],
+          [
+            -7.8e-05,
+            0.001389,
+            0.002639
+          ]
+        ]
+      }
+    },
+    "spring_RR": {
+      "moves": "stretches between the eyes",
+      "pivot": [
+        -2.185,
+        -0.48,
+        0.531
+      ],
+      "aims_at": [
+        -2.185,
+        -0.268,
+        0.743
+      ],
+      "triangles": 3840,
+      "mass": {
+        "mass": 1.12,
+        "cg": [
+          -2.185,
+          -0.3669,
+          0.6441
+        ],
+        "inertia_about_cg": [
+          [
+            0.00395,
+            -7.8e-05,
+            -7.8e-05
+          ],
+          [
+            -7.8e-05,
+            0.002639,
+            -0.001389
+          ],
+          [
+            -7.8e-05,
+            -0.001389,
+            0.002482
+          ]
+        ]
+      }
+    },
+    "starting_handle": {
+      "control": "crank",
+      "pivot": [
+        0.0,
+        0.0,
+        0.37
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "slide_turn",
+        "inputs": [
+          "crank_push",
+          "crank_angle"
+        ],
+        "vector_per_unit": [
+          -0.01,
+          -0.0,
+          -0.0
+        ],
+        "rad_per_unit": 1.0,
+        "pivot": [
+          0.0,
+          0.0,
+          0.37
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "slide by crank_push, then turn by crank_angle about the axis through the slid pivot"
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 224,
+      "mass": {
+        "mass": 1.03,
+        "cg": [
+          1.378,
+          -0.0,
+          0.341
+        ],
+        "inertia_about_cg": [
+          [
+            0.002593,
+            0.0,
+            0.002666
+          ],
+          [
+            0.0,
+            0.010435,
+            -0.0
+          ],
+          [
+            0.002666,
+            -0.0,
+            0.007901
+          ]
+        ]
+      }
+    },
+    "starting_handle_spring": {
+      "control": "crank",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "a": [
+        1.39,
+        0.0,
+        0.37
+      ],
+      "b": [
+        1.43,
+        0.0,
+        0.37
+      ],
+      "pivot": [
+        1.39,
+        0.0,
+        0.37
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            1.39,
+            0.0,
+            0.37
+          ],
+          "rides": "body"
+        },
+        "end_b": {
+          "at": [
+            1.43,
+            0.0,
+            0.37
+          ],
+          "rides": "starting_handle"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 2400,
+      "mass": {
+        "mass": 0.05,
+        "cg": [
+          1.41,
+          -0.0,
+          0.37
+        ],
+        "inertia_about_cg": [
+          [
+            1e-05,
+            -1e-06,
+            1e-06
+          ],
+          [
+            -1e-06,
+            1.1e-05,
+            0.0
+          ],
+          [
+            1e-06,
+            0.0,
+            1.1e-05
+          ]
+        ]
+      }
+    },
+    "steering_column_0": {
+      "control": "steer",
+      "pivot": [
+        -0.3517,
+        0.27,
+        0.74706
+      ],
+      "axis": [
+        0.2183,
+        0.0,
+        -0.05849
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          -0.3517,
+          0.27,
+          0.74706
+        ],
+        "axis": [
+          0.2183,
+          0.0,
+          -0.05849
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.15,
+        "cg": [
+          -0.2426,
+          0.27,
+          0.7178
+        ],
+        "inertia_about_cg": [
+          [
+            5.1e-05,
+            0.0,
+            0.000164
+          ],
+          [
+            0.0,
+            0.000662,
+            -0.0
+          ],
+          [
+            0.000164,
+            -0.0,
+            0.000618
+          ]
+        ]
+      }
+    },
+    "steering_column_1": {
+      "control": "steer",
+      "pivot": [
+        -0.1334,
+        0.27,
+        0.68857
+      ],
+      "axis": [
+        0.7834,
+        -0.02,
+        -0.11357
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          -0.1334,
+          0.27,
+          0.68857
+        ],
+        "axis": [
+          0.7834,
+          -0.02,
+          -0.11357
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.54,
+        "cg": [
+          0.2583,
+          0.26,
+          0.6318
+        ],
+        "inertia_about_cg": [
+          [
+            0.000627,
+            0.000707,
+            0.004016
+          ],
+          [
+            0.000707,
+            0.028311,
+            -0.000103
+          ],
+          [
+            0.004016,
+            -0.000103,
+            0.027747
+          ]
+        ]
+      }
+    },
+    "steering_column_2": {
+      "control": "steer",
+      "pivot": [
+        0.65,
+        0.25,
+        0.575
+      ],
+      "axis": [
+        0.33,
+        0.0,
+        -0.175
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          0.65,
+          0.25,
+          0.575
+        ],
+        "axis": [
+          0.33,
+          0.0,
+          -0.175
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.26,
+        "cg": [
+          0.815,
+          0.25,
+          0.4875
+        ],
+        "inertia_about_cg": [
+          [
+            0.000664,
+            0.0,
+            0.001228
+          ],
+          [
+            0.0,
+            0.002978,
+            -0.0
+          ],
+          [
+            0.001228,
+            -0.0,
+            0.002327
+          ]
+        ]
+      }
+    },
+    "steering_column_3": {
+      "control": "steer",
+      "pivot": [
+        0.98,
+        0.25,
+        0.4
+      ],
+      "axis": [
+        0.055,
+        -0.03,
+        -0.07
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          0.98,
+          0.25,
+          0.4
+        ],
+        "axis": [
+          0.055,
+          -0.03,
+          -0.07
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.06,
+        "cg": [
+          1.0075,
+          0.235,
+          0.365
+        ],
+        "inertia_about_cg": [
+          [
+            3.3e-05,
+            9e-06,
+            2e-05
+          ],
+          [
+            9e-06,
+            4.4e-05,
+            -1.1e-05
+          ],
+          [
+            2e-05,
+            -1.1e-05,
+            2.3e-05
+          ]
+        ]
+      }
+    },
+    "steering_column_4": {
+      "control": "steer",
+      "pivot": [
+        1.035,
+        0.22,
+        0.33
+      ],
+      "axis": [
+        0.04,
+        -0.055,
+        -0.0415
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          1.035,
+          0.22,
+          0.33
+        ],
+        "axis": [
+          0.04,
+          -0.055,
+          -0.0415
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.05,
+        "cg": [
+          1.055,
+          0.1925,
+          0.3092
+        ],
+        "inertia_about_cg": [
+          [
+            2.3e-05,
+            1e-05,
+            7e-06
+          ],
+          [
+            1e-05,
+            1.7e-05,
+            -1e-05
+          ],
+          [
+            7e-06,
+            -1e-05,
+            2.3e-05
+          ]
+        ]
+      }
+    },
+    "steering_wheel": {
+      "control": "steer",
+      "pivot": [
+        -0.4,
+        0.27,
+        0.76
+      ],
+      "axis": [
+        0.96593,
+        0.0,
+        -0.25882
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "steer",
+        "rad_per_unit": -1.0,
+        "pivot": [
+          -0.4,
+          0.27,
+          0.76
+        ],
+        "axis": [
+          0.96593,
+          0.0,
+          -0.25882
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 3376,
+      "mass": {
+        "mass": 1.3,
+        "cg": [
+          -0.3951,
+          0.27,
+          0.7587
+        ],
+        "inertia_about_cg": [
+          [
+            0.015823,
+            -0.0,
+            -0.00199
+          ],
+          [
+            -0.0,
+            0.008397,
+            0.0
+          ],
+          [
+            -0.00199,
+            0.0,
+            0.00893
+          ]
+        ]
+      }
+    },
+    "throttle_core_lever": {
+      "control": "throttle",
+      "a": [
+        0.55,
+        0.15,
+        0.66
+      ],
+      "b": [
+        0.635,
+        0.00842,
+        0.61033
+      ],
+      "pivot": [
+        0.55,
+        0.15,
+        0.66
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            0.55,
+            0.15,
+            0.66
+          ],
+          "rides": "body"
+        },
+        "end_b": {
+          "at": [
+            0.635,
+            0.00842,
+            0.61033
+          ],
+          "rides": "throttle_linkage"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.01,
+        "cg": [
+          0.5925,
+          0.0792,
+          0.6352
+        ],
+        "inertia_about_cg": [
+          [
+            1.8e-05,
+            9e-06,
+            3e-06
+          ],
+          [
+            9e-06,
+            8e-06,
+            -6e-06
+          ],
+          [
+            3e-06,
+            -6e-06,
+            2.1e-05
+          ]
+        ]
+      }
+    },
+    "throttle_core_pedal": {
+      "control": "throttle",
+      "a": [
+        0.34,
+        0.19,
+        0.295
+      ],
+      "b": [
+        0.405,
+        0.19,
+        0.344
+      ],
+      "pivot": [
+        0.34,
+        0.19,
+        0.295
+      ],
+      "motion": {
+        "type": "link",
+        "stretch": true,
+        "end_a": {
+          "at": [
+            0.34,
+            0.19,
+            0.295
+          ],
+          "rides": "pedal_throttle"
+        },
+        "end_b": {
+          "at": [
+            0.405,
+            0.19,
+            0.344
+          ],
+          "rides": "body"
+        }
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 76,
+      "mass": {
+        "mass": 0.0,
+        "cg": [
+          0.3725,
+          0.19,
+          0.3195
+        ],
+        "inertia_about_cg": [
+          [
+            1e-06,
+            0.0,
+            -1e-06
+          ],
+          [
+            0.0,
+            2e-06,
+            -0.0
+          ],
+          [
+            -1e-06,
+            -0.0,
+            2e-06
+          ]
+        ]
+      }
+    },
+    "throttle_linkage": {
+      "control": "throttle",
+      "pivot": [
+        0.635,
+        0.0,
+        0.59
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "motion": {
+        "type": "turn",
+        "input": "throttle",
+        "table_input_rad": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.05,
+            0.081898
+          ],
+          [
+            0.1,
+            0.158878
+          ],
+          [
+            0.15,
+            0.232247
+          ],
+          [
+            0.2,
+            0.302909
+          ],
+          [
+            0.25,
+            0.371528
+          ],
+          [
+            0.3,
+            0.438618
+          ],
+          [
+            0.35,
+            0.504591
+          ],
+          [
+            0.4,
+            0.569796
+          ],
+          [
+            0.45,
+            0.634534
+          ],
+          [
+            0.5,
+            0.69908
+          ],
+          [
+            0.55,
+            0.763689
+          ],
+          [
+            0.6,
+            0.828615
+          ],
+          [
+            0.65,
+            0.89411
+          ],
+          [
+            0.7,
+            0.960443
+          ],
+          [
+            0.75,
+            1.027905
+          ],
+          [
+            0.8,
+            1.096826
+          ],
+          [
+            0.85,
+            1.167589
+          ],
+          [
+            0.9,
+            1.240661
+          ],
+          [
+            0.95,
+            1.31663
+          ],
+          [
+            1.0,
+            1.396263
+          ]
+        ],
+        "pivot": [
+          0.635,
+          0.0,
+          0.59
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "moves": "as motion says (rig controls section for the inputs)",
+      "triangles": 88,
+      "mass": {
+        "mass": 0.16,
+        "cg": [
+          0.8196,
+          0.0002,
+          0.5905
+        ],
+        "inertia_about_cg": [
+          [
+            2e-06,
+            6e-06,
+            1.6e-05
+          ],
+          [
+            6e-06,
+            0.002163,
+            -0.0
+          ],
+          [
+            1.6e-05,
+            -0.0,
+            0.002162
+          ]
+        ]
+      }
+    },
+    "tie_rod_FL": {
+      "moves": "from the rack end, aimed at the steering arm",
+      "pivot": [
+        1.1,
+        0.2875,
+        0.2675
+      ],
+      "aims_at": [
+        1.135,
+        0.565,
+        0.285
+      ],
+      "triangles": 76,
+      "mass": {
+        "mass": 0.49,
+        "cg": [
+          1.1175,
+          0.4262,
+          0.2763
+        ],
+        "inertia_about_cg": [
+          [
+            0.003173,
+            -0.000396,
+            -2.5e-05
+          ],
+          [
+            -0.000396,
+            8e-05,
+            -0.000198
+          ],
+          [
+            -2.5e-05,
+            -0.000198,
+            0.003211
+          ]
+        ]
+      }
+    },
+    "tie_rod_FR": {
+      "moves": "from the rack end, aimed at the steering arm",
+      "pivot": [
+        1.1,
+        -0.2875,
+        0.2675
+      ],
+      "aims_at": [
+        1.135,
+        -0.565,
+        0.285
+      ],
+      "triangles": 76,
+      "mass": {
+        "mass": 0.49,
+        "cg": [
+          1.1175,
+          -0.4262,
+          0.2763
+        ],
+        "inertia_about_cg": [
+          [
+            0.003173,
+            0.000396,
+            -2.5e-05
+          ],
+          [
+            0.000396,
+            8e-05,
+            0.000198
+          ],
+          [
+            -2.5e-05,
+            0.000198,
+            0.003211
+          ]
+        ]
+      }
+    },
+    "toe_link_RL": {
+      "moves": "from the frame's rod end, aimed at the carrier's",
+      "pivot": [
+        -2.3,
+        0.2489,
+        0.2858
+      ],
+      "aims_at": [
+        -2.3,
+        0.55,
+        0.2585
+      ],
+      "triangles": 92,
+      "mass": {
+        "mass": 0.53,
+        "cg": [
+          -2.3,
+          0.3995,
+          0.2722
+        ],
+        "inertia_about_cg": [
+          [
+            0.004066,
+            0.0,
+            -0.0
+          ],
+          [
+            0.0,
+            5.2e-05,
+            0.000364
+          ],
+          [
+            -0.0,
+            0.000364,
+            0.004033
+          ]
+        ]
+      }
+    },
+    "toe_link_RR": {
+      "moves": "from the frame's rod end, aimed at the carrier's",
+      "pivot": [
+        -2.3,
+        -0.2489,
+        0.2858
+      ],
+      "aims_at": [
+        -2.3,
+        -0.55,
+        0.2585
+      ],
+      "triangles": 92,
+      "mass": {
+        "mass": 0.53,
+        "cg": [
+          -2.3,
+          -0.3995,
+          0.2722
+        ],
+        "inertia_about_cg": [
+          [
+            0.004066,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            5.2e-05,
+            -0.000364
+          ],
+          [
+            -0.0,
+            -0.000364,
+            0.004033
+          ]
+        ]
+      }
+    },
+    "upper_arm_FL": {
+      "moves": "turns about axis",
+      "pivot": [
+        1.155,
+        0.3,
+        0.463
+      ],
+      "axis_to": [
+        0.785,
+        0.3,
+        0.463
+      ],
+      "ball": [
+        0.96,
+        0.54,
+        0.495
+      ],
+      "triangles": 152,
+      "mass": {
+        "mass": 0.57,
+        "cg": [
+          0.9668,
+          0.42,
+          0.479
+        ],
+        "inertia_about_cg": [
+          [
+            0.002828,
+            0.000156,
+            2.1e-05
+          ],
+          [
+            0.000156,
+            0.006623,
+            -0.000365
+          ],
+          [
+            2.1e-05,
+            -0.000365,
+            0.009309
+          ]
+        ]
+      }
+    },
+    "upper_arm_FR": {
+      "moves": "turns about axis",
+      "pivot": [
+        1.155,
+        -0.3,
+        0.463
+      ],
+      "axis_to": [
+        0.785,
+        -0.3,
+        0.463
+      ],
+      "ball": [
+        0.96,
+        -0.54,
+        0.495
+      ],
+      "triangles": 152,
+      "mass": {
+        "mass": 0.57,
+        "cg": [
+          0.9668,
+          -0.42,
+          0.479
+        ],
+        "inertia_about_cg": [
+          [
+            0.002828,
+            -0.000156,
+            2.1e-05
+          ],
+          [
+            -0.000156,
+            0.006623,
+            0.000365
+          ],
+          [
+            2.1e-05,
+            0.000365,
+            0.009309
+          ]
+        ]
+      }
+    },
+    "upper_arm_RL": {
+      "moves": "turns about axis",
+      "pivot": [
+        -2.015,
+        0.3,
+        0.4902
+      ],
+      "axis_to": [
+        -2.335,
+        0.3,
+        0.4902
+      ],
+      "ball": [
+        -2.185,
+        0.535,
+        0.4911
+      ],
+      "triangles": 288,
+      "mass": {
+        "mass": 1.3,
+        "cg": [
+          -2.1822,
+          0.4544,
+          0.5017
+        ],
+        "inertia_about_cg": [
+          [
+            0.00412,
+            0.000263,
+            4.1e-05
+          ],
+          [
+            0.000263,
+            0.005137,
+            -0.000378
+          ],
+          [
+            4.1e-05,
+            -0.000378,
+            0.008519
+          ]
+        ]
+      }
+    },
+    "upper_arm_RR": {
+      "moves": "turns about axis",
+      "pivot": [
+        -2.015,
+        -0.3,
+        0.4902
+      ],
+      "axis_to": [
+        -2.335,
+        -0.3,
+        0.4902
+      ],
+      "ball": [
+        -2.185,
+        -0.535,
+        0.4911
+      ],
+      "triangles": 288,
+      "mass": {
+        "mass": 1.3,
+        "cg": [
+          -2.1822,
+          -0.4544,
+          0.5017
+        ],
+        "inertia_about_cg": [
+          [
+            0.00412,
+            -0.000263,
+            4.1e-05
+          ],
+          [
+            -0.000263,
+            0.005137,
+            0.000378
+          ],
+          [
+            4.1e-05,
+            0.000378,
+            0.008519
+          ]
+        ]
+      }
+    },
+    "wheel_FL": {
+      "moves": "spins about the axle, child of the carrier",
+      "pivot": [
+        0.985,
+        0.65,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "triangles": 40814,
+      "mass": {
+        "mass": 26.3,
+        "cg": [
+          0.985,
+          0.6468,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.756009,
+            -0.0,
+            0.0
+          ],
+          [
+            -0.0,
+            1.366416,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.756008
+          ]
+        ]
+      }
+    },
+    "wheel_FR": {
+      "moves": "spins about the axle, child of the carrier",
+      "pivot": [
+        0.985,
+        -0.65,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 40810,
+      "mass": {
+        "mass": 26.3,
+        "cg": [
+          0.985,
+          -0.6468,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.756009,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.366416,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.756008
+          ]
+        ]
+      }
+    },
+    "wheel_RL": {
+      "moves": "spins about the axle, child of the carrier",
+      "pivot": [
+        -2.185,
+        0.64,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "triangles": 39284,
+      "mass": {
+        "mass": 27.91,
+        "cg": [
+          -2.185,
+          0.6338,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.764925,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.367421,
+            0.0
+          ],
+          [
+            -0.0,
+            0.0,
+            0.764925
+          ]
+        ]
+      }
+    },
+    "wheel_RR": {
+      "moves": "spins about the axle, child of the carrier",
+      "pivot": [
+        -2.185,
+        -0.64,
+        0.347
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "triangles": 39284,
+      "mass": {
+        "mass": 27.91,
+        "cg": [
+          -2.185,
+          -0.6338,
+          0.347
+        ],
+        "inertia_about_cg": [
+          [
+            0.764925,
+            -0.0,
+            -0.0
+          ],
+          [
+            -0.0,
+            1.367421,
+            -0.0
+          ],
+          [
+            -0.0,
+            -0.0,
+            0.764925
+          ]
+        ]
+      }
+    }
+  },
+  "mass": {
+    "frame": "x forward, y left, z up from the ground at rest; m, kg",
+    "declared": {
+      "engine": 160.0,
+      "radiator": 15.0,
+      "tyre": 11.0,
+      "wire wheel": 9.0,
+      "inertia starter": 6.0,
+      "fuel pump": 1.0,
+      "gauge": 0.4
+    },
+    "not_included": [
+      "the occupants (see occupants)",
+      "engine internals' spin (crank, flywheel, gears)",
+      "coolant in the block"
+    ],
+    "empty": {
+      "mass": 686.87,
+      "cg": [
+        -0.5992,
+        0.0004,
+        0.3734
+      ],
+      "inertia_about_cg": [
+        [
+          109.920117,
+          -2.492633,
+          -44.542404
+        ],
+        [
+          -2.492633,
+          1614.007604,
+          -0.11664
+        ],
+        [
+          -44.542404,
+          -0.11664,
+          1691.357769
+        ]
+      ]
+    },
+    "full_fuel": {
+      "mass": 853.19,
+      "cg": [
+        -0.5976,
+        0.0003,
+        0.372
+      ],
+      "inertia_about_cg": [
+        [
+          181.487911,
+          -2.492206,
+          -44.53456
+        ],
+        [
+          -2.492206,
+          1692.677096,
+          -0.117039
+        ],
+        [
+          -44.53456,
+          -0.117039,
+          1840.418859
+        ]
+      ]
+    },
+    "fuel_full": {
+      "litres": 223.2,
+      "mass": 166.32,
+      "cg": [
+        -0.5912,
+        0.0,
+        0.366
+      ]
+    },
+    "sprung_empty": {
+      "mass": 536.08,
+      "cg": [
+        -0.5841,
+        0.0005,
+        0.3792
+      ],
+      "inertia_about_cg": [
+        [
+          50.49729,
+          -2.487195,
+          -45.470445
+        ],
+        [
+          -2.487195,
+          1228.386823,
+          -0.114908
+        ],
+        [
+          -45.470445,
+          -0.114908,
+          1252.838652
+        ]
+      ]
+    },
+    "unsprung": {
+      "FL": {
+        "mass": 36.65,
+        "cg": [
+          0.977,
+          0.6179,
+          0.3478
+        ],
+        "inertia_about_cg": [
+          [
+            0.978443,
+            -0.001522,
+            0.006508
+          ],
+          [
+            -0.001522,
+            1.493754,
+            0.017018
+          ],
+          [
+            0.006508,
+            0.017018,
+            0.972135
+          ]
+        ]
+      },
+      "FR": {
+        "mass": 36.65,
+        "cg": [
+          0.977,
+          -0.6178,
+          0.3478
+        ],
+        "inertia_about_cg": [
+          [
+            0.97878,
+            0.001516,
+            0.00651
+          ],
+          [
+            0.001516,
+            1.493718,
+            -0.017026
+          ],
+          [
+            0.00651,
+            -0.017026,
+            0.972509
+          ]
+        ]
+      },
+      "RL": {
+        "mass": 38.74,
+        "cg": [
+          -2.1944,
+          0.5883,
+          0.3574
+        ],
+        "inertia_about_cg": [
+          [
+            1.287706,
+            -0.007851,
+            -0.008891
+          ],
+          [
+            -0.007851,
+            1.568324,
+            0.090958
+          ],
+          [
+            -0.008891,
+            0.090958,
+            1.179553
+          ]
+        ]
+      },
+      "RR": {
+        "mass": 38.74,
+        "cg": [
+          -2.1944,
+          -0.5883,
+          0.3574
+        ],
+        "inertia_about_cg": [
+          [
+            1.287706,
+            0.007851,
+            -0.008891
+          ],
+          [
+            0.007851,
+            1.568403,
+            -0.090958
+          ],
+          [
+            -0.008891,
+            -0.090958,
+            1.179474
+          ]
+        ]
+      }
+    },
+    "wheel_spin_inertia": {
+      "FL": 1.3664,
+      "RL": 1.3674,
+      "FR": 1.3664,
+      "RR": 1.3674
+    },
+    "wheelbase": 3.17,
+    "front_share_empty": 0.5,
+    "left_share_empty": 0.5,
+    "occupants": {
+      "driver": {
+        "mass": 85.4,
+        "cg": [
+          -0.5943,
+          0.2756,
+          0.6155
+        ],
+        "inertia_about_cg": [
+          [
+            4.817292,
+            -0.066747,
+            2.53926
+          ],
+          [
+            -0.066747,
+            9.166572,
+            -0.160538
+          ],
+          [
+            2.53926,
+            -0.160538,
+            6.524819
+          ]
+        ]
+      },
+      "passenger": {
+        "mass": 66.31,
+        "cg": [
+          -0.6167,
+          -0.2687,
+          0.5863
+        ],
+        "inertia_about_cg": [
+          [
+            2.886155,
+            -0.009767,
+            1.479781
+          ],
+          [
+            -0.009767,
+            5.347285,
+            -0.001431
+          ],
+          [
+            1.479781,
+            -0.001431,
+            3.468481
+          ]
+        ]
+      }
+    },
+    "empty_with_occupants": {
+      "mass": 838.58,
+      "cg": [
+        -0.6,
+        0.0071,
+        0.4149
+      ],
+      "inertia_about_cg": [
+        [
+          135.424441,
+          -3.002388,
+          -40.40801
+        ],
+        [
+          -3.002388,
+          1635.111353,
+          -1.934184
+        ],
+        [
+          -40.40801,
+          -1.934184,
+          1712.60563
+        ]
+      ]
+    },
+    "front_share_with_occupants": 0.5
+  },
+  "design": {
+    "design_load": "the empty car, the driver as drawn (85 kg) and half the fuel: sprung 704.6 kg, its centre x -0.586 z 0.406",
+    "design_load_sprung": {
+      "mass": 704.64,
+      "cg": [
+        -0.5862,
+        0.0,
+        0.4063
+      ]
+    },
+    "steering": {
+      "rack_travel_to_lock_m": 0.06702,
+      "road_lock_deg": 26.0,
+      "wheel_turns_to_lock": 0.75
+    },
+    "springs": {
+      "front": {
+        "wire_dia": 0.01,
+        "mean_dia": 0.06,
+        "active_turns": 8.5,
+        "rate_N_per_m": 53989.7,
+        "motion_ratio_at_rest": 0.5932,
+        "motion_ratio_at_-70_+70_mm": [
+          0.5804,
+          0.6086
+        ],
+        "wheel_rate_N_per_m": 18996.8,
+        "corner_sprung_mass": 177.7,
+        "ride_hz": 1.646,
+        "installed_coil_length": 0.307,
+        "static_force_N": 2938.8,
+        "free_length": 0.3614,
+        "solid_length": 0.085,
+        "damper_bump_N_s_per_m": 3133.0,
+        "damper_rebound_N_s_per_m": 6266.0,
+        "wheel_travel_stops": [
+          -0.07,
+          0.07
+        ],
+        "roll_centre_height": 0.019,
+        "track": 1.3
+      },
+      "rear": {
+        "wire_dia": 0.0104,
+        "mean_dia": 0.064,
+        "active_turns": 8.0,
+        "rate_N_per_m": 55295.1,
+        "motion_ratio_at_rest": 0.6377,
+        "motion_ratio_at_-70_+70_mm": [
+          0.5899,
+          0.7118
+        ],
+        "wheel_rate_N_per_m": 22483.1,
+        "corner_sprung_mass": 174.62,
+        "ride_hz": 1.806,
+        "installed_coil_length": 0.1898,
+        "static_force_N": 2686.5,
+        "free_length": 0.2384,
+        "solid_length": 0.0832,
+        "damper_bump_N_s_per_m": 2923.9,
+        "damper_rebound_N_s_per_m": 5847.8,
+        "wheel_travel_stops": [
+          -0.07,
+          0.07
+        ],
+        "roll_centre_height": 0.1181,
+        "track": 1.28
+      }
+    },
+    "roll": {
+      "springs_front_N_m_per_rad": 16052.3,
+      "springs_rear_N_m_per_rad": 18418.2,
+      "front_anti_roll_bar": {
+        "diameter": 0.0135,
+        "active_length": 0.62,
+        "lever": 0.1687,
+        "material": "spring steel, solid",
+        "twist_per_wheel_rise_rad_per_m": 3.1693,
+        "roll_stiffness_N_m_per_rad": 7080.1,
+        "wheel_rate_opposite_N_per_m": 16757.7
+      },
+      "front_share": 0.5567,
+      "gradient_deg_per_g": 3.224
+    },
+    "brakes": {
+      "master_cylinder_bore": 0.0222,
+      "front_pistons_per_side": 2,
+      "front_piston_dia": 0.038,
+      "rear_pistons_per_side": 2,
+      "rear_piston_dia": 0.026,
+      "pad_mu": 0.38,
+      "front_pad_radius": 0.1135,
+      "rear_pad_radius": 0.1175,
+      "pedal_ratio": 3.9464,
+      "pedal_ratio_by_deg": {
+        "brake": [
+          [
+            0,
+            3.9464
+          ],
+          [
+            5,
+            3.9044
+          ],
+          [
+            10,
+            3.8899
+          ],
+          [
+            15,
+            3.9052
+          ],
+          [
+            20,
+            3.9535
+          ]
+        ],
+        "clutch": [
+          [
+            0,
+            3.9773
+          ],
+          [
+            5,
+            3.922
+          ],
+          [
+            10,
+            3.8936
+          ],
+          [
+            15,
+            3.8937
+          ],
+          [
+            20,
+            3.925
+          ],
+          [
+            25,
+            3.9915
+          ]
+        ]
+      },
+      "pedal_pads": {
+        "brake": {
+          "face_centre_at_rest": [
+            0.278,
+            0.27,
+            0.33
+          ],
+          "face_normal_at_rest": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "clutch": {
+          "face_centre_at_rest": [
+            0.278,
+            0.37,
+            0.33
+          ],
+          "face_normal_at_rest": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "throttle": {
+          "face_centre_at_rest": [
+            0.278,
+            0.19,
+            0.33
+          ],
+          "face_normal_at_rest": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "pedal_pads_note": "the foot pushes on the rubber pad's rear face; pedal_ratio_by_deg is for a force at the face's centre square to the pedal (its arm is the centre's distance along the pedal from the hinge); the face turns with the pedal",
+      "pushrod": {
+        "pin_on": "a short arm up from the pedal's root, square to the bore at half the pedal's travel",
+        "length": 0.1,
+        "bore_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "note": "the rod pivots on its pin and in the piston's cup; its force along it, the part along the bore drives the piston, the rest goes into the bore's wall"
+      },
+      "check_only_torque_per_wheel_per_N_pedal": {
+        "front": 1.9948,
+        "rear": 0.9668
+      },
+      "front_share": 0.6736,
+      "magic": "only the hydraulic line: pressure = the master cylinder piston's force / its bore area, the same at every caliper piston (dual circuit: both circuits at one pressure); the fluid's volume is kept (the master cylinder's stroke x bore = the pistons' travel x their areas + the line's compliance x pressure). Not magic: the foot's force on the pedal, the pedal on its hinge, the pushrod, the master cylinder piston, the caliper pistons' force on the pads, the pads' friction on the disc (mu x clamp force at the pad radius, from both faces)",
+      "master_cylinder_stroke": 0.03,
+      "pad_clearance_per_face": 0.00015,
+      "line_compliance_m3_per_Pa_per_caliper": 5e-14,
+      "pad_area_per_face": {
+        "front": 0.0042,
+        "rear": 0.0026
+      },
+      "pads": {
+        "lining_t": 0.0065,
+        "backing_t": 0.003,
+        "drawn": "caliper_piston, pad_backing, pad_lining (the friction) in each caliper, riding the carrier; the lining stands the clearance off the disc"
+      },
+      "piston_offsets_along_tangent": {
+        "front": [
+          -0.031,
+          0.031
+        ],
+        "rear": [
+          -0.022,
+          0.022
+        ]
+      },
+      "master_cylinder_return_spring": {
+        "preload_N": 15.0,
+        "rate_N_per_m": 1000.0
+      },
+      "calipers": {
+        "FL": {
+          "centre": [
+            0.87124,
+            0.6,
+            0.347
+          ],
+          "rides": "carrier_FL",
+          "piston_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "note": "opposed pistons, both faces of the disc, along the axle"
+        },
+        "RL": {
+          "centre": [
+            -2.30272,
+            0.59,
+            0.34682
+          ],
+          "rides": "carrier_RL",
+          "piston_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "note": "opposed pistons, both faces of the disc, along the axle"
+        },
+        "FR": {
+          "centre": [
+            0.87124,
+            -0.6,
+            0.347
+          ],
+          "rides": "carrier_FR",
+          "piston_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "note": "opposed pistons, both faces of the disc, along the axle"
+        },
+        "RR": {
+          "centre": [
+            -2.30272,
+            -0.59,
+            0.34718
+          ],
+          "rides": "carrier_RR",
+          "piston_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "note": "opposed pistons, both faces of the disc, along the axle"
+        }
+      },
+      "pedal_force_N_at_1": 600.0,
+      "handbrake": {
+        "acts_on": "the rear calipers' pads, mechanically: adds to the hydraulic torque",
+        "grip_force_N_at_1": 340.0,
+        "lever_ratio": 4.0759,
+        "lever_ratio_by_deg": [
+          [
+            0,
+            4.0759
+          ],
+          [
+            5,
+            4.0269
+          ],
+          [
+            10,
+            4.013
+          ],
+          [
+            15,
+            4.0297
+          ],
+          [
+            20,
+            4.074
+          ],
+          [
+            25,
+            4.1437
+          ],
+          [
+            30,
+            4.2376
+          ]
+        ],
+        "caliper_lever_ratio": 8.0,
+        "cable_free_play": 0.0,
+        "fly_off": "no ratchet: the lever drops when the hand lets go",
+        "lever_return_spring_N_at_grip": 40.0,
+        "check_only_torque_per_rear_wheel_N_m_at_1": 436.8,
+        "check_note": "the hand less the lever's return spring, at the rest ratio; the cable's and calipers' give left out"
+      }
+    },
+    "engine": {
+      "rotating_inertia_at_crank_kg_m2": 0.0323,
+      "without": "the clutch (its flywheel side is in clutch_spec.json)",
+      "crank_train_declared": {
+        "mains": 0.00071,
+        "pins": 0.002028,
+        "webs": 0.006231,
+        "big_ends": 0.002313,
+        "pistons_mean": 0.000964,
+        "cams_at_crank": 0.00019,
+        "timing_gears": 0.001,
+        "total": 0.013436
+      },
+      "crank_train_design": {
+        "main_r": 0.026,
+        "main_w": 0.018,
+        "mains": 7,
+        "pin_r": 0.021,
+        "pin_w": 0.036,
+        "web_t": 0.012,
+        "web_area": 0.0045,
+        "web_gyration_r": 0.035,
+        "rod_big_end_kg": 0.3,
+        "reciprocating_kg": 0.25,
+        "cam_r": 0.012,
+        "cam_len": 0.45,
+        "cams": 4,
+        "cam_lobes_J": 0.0003,
+        "timing_gears_J": 0.001,
+        "steel_rho": 7850.0
+      },
+      "crank_pulley_and_nose_drawn": 0.001531,
+      "fan_and_pump_pulley_drawn_at_pump": 0.01241,
+      "fan_speed_per_crank": 1.181818,
+      "note": "the crank train is inside the closed block, not drawn: its inertia is from crank_train_design (pistons at their mean share, which swings with the crank's angle)"
+    },
+    "drivetrain": {
+      "propshaft_spin_inertia_kg_m2": 0.001413,
+      "half_shaft_spin_inertia_kg_m2": {
+        "RL": 0.001935,
+        "RR": 0.001935
+      },
+      "half_shafts_note": "drive_shaft_RL/RR (shaft, plunge, both joints), not in the wheel's spin inertia",
+      "shift_mass_kg": 3.7423,
+      "shift_mass_parts": {
+        "rods_kg": 1.1827,
+        "lever_J_about_ball_kg_m2": 0.003135,
+        "lever_foot_m": 0.035
+      },
+      "shift_mass_note": "the rods slide with the rail; the lever turns, J / foot^2 reflected to the rail (the knob's hand not included)"
+    },
+    "clutch": {
+      "master_cylinder_bore": 0.01905,
+      "master_cylinder_stroke_at_full_pedal": 0.01468,
+      "pedal_ratio": 3.9773,
+      "slave_bore": 0.0206,
+      "slave_stroke": 0.0112,
+      "volume_margin": 1.1207,
+      "line_compliance_m3_per_Pa": 5e-14,
+      "master_cylinder_return_spring": {
+        "preload_N": 15.0,
+        "rate_N_per_m": 1000.0
+      },
+      "pedal_force_N_at_1": 200.0,
+      "magic": "only the line: pressure = the master cylinder piston's force / its area, the same at the slave's piston; the fluid's volume kept (master stroke x area = slave travel x area + compliance x pressure)",
+      "physics": "components/physics (PHYSICS.md, drivetrain.py)"
+    }
+  },
+  "controls": {
+    "steer": {
+      "input": "steering wheel angle, radians, + turning left (anticlockwise for the driver)",
+      "range": [
+        -4.71239,
+        4.71239
+      ],
+      "rack_m_per_rad": 0.014221,
+      "drives": "steering_wheel and steering_column_* turn by -steer about their axes; rack slides rack_m_per_rad * steer (+y)"
+    },
+    "brake": {
+      "input": "pedal, 0 to 1",
+      "pedal_deg_at_1": 20.0,
+      "drives": "pedal_brake, pushrod_brake; line pressure = force x pedal_ratio / bore area (design.brakes)"
+    },
+    "clutch": {
+      "input": "pedal, 0 to 1",
+      "pedal_deg_at_1": 25.0,
+      "drives": "pedal_clutch, pushrod_clutch; the clutch is fully free at 1"
+    },
+    "throttle": {
+      "input": "pedal, 0 to 1",
+      "pedal_deg_at_1": 23.918,
+      "throttle_deg_at_stop": 80.0,
+      "throttle_deg_by_input": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          9.1
+        ],
+        [
+          0.2,
+          17.36
+        ],
+        [
+          0.3,
+          25.13
+        ],
+        [
+          0.4,
+          32.65
+        ],
+        [
+          0.5,
+          40.05
+        ],
+        [
+          0.6,
+          47.48
+        ],
+        [
+          0.7,
+          55.03
+        ],
+        [
+          0.8,
+          62.84
+        ],
+        [
+          0.9,
+          71.08
+        ],
+        [
+          1.0,
+          80.0
+        ]
+      ],
+      "drives": "pedal_throttle, throttle_core_pedal, throttle_core_lever, throttle_linkage (turns by the throttle angle); the engine's opening is throttle angle / stop"
+    },
+    "handbrake": {
+      "input": "lever, 0 to 1",
+      "lever_deg_at_1": 30.0,
+      "equaliser_m_at_1": 0.02034,
+      "drives": "handbrake_lever, handbrake_wire_*, handbrake_equaliser"
+    },
+    "gear": {
+      "input": "one of N, R, 1, 2, 3, 4, 5",
+      "gate": {
+        "N": {
+          "plane": 0,
+          "along": 0
+        },
+        "R": {
+          "plane": 1,
+          "along": 1
+        },
+        "1": {
+          "plane": 1,
+          "along": -1
+        },
+        "2": {
+          "plane": 0,
+          "along": 1
+        },
+        "3": {
+          "plane": 0,
+          "along": -1
+        },
+        "4": {
+          "plane": -1,
+          "along": 1
+        },
+        "5": {
+          "plane": -1,
+          "along": -1
+        }
+      },
+      "deg_across_per_plane": 10.0,
+      "deg_along": 14.900596687829873,
+      "drives": "gear_lever turns about its ball: across by -plane x deg_across about +x, then along by along x deg_along about +y; its foot's ball in the shift shaft's socket slides the shaft and rod with its x and turns them with its y",
+      "lever_ratio": 4.7906,
+      "to_gearbox": "the hand's force along the gate x lever_ratio is the selected rail's force; the knob forward draws the rail back (the gearbox's +X); the plane picks the rail: +1 (R/1) 1R, 0 (2/3) 23, -1 (4/5) 45; the gate's travel is the gearbox's: the lever turns asin(sleeve x / 0.035)",
+      "rails_by_plane": {
+        "1": "1R",
+        "0": "23",
+        "-1": "45"
+      }
+    },
+    "hand_right": {
+      "input": "one of wheel, gear, handbrake",
+      "drives": "the driver's right hand: on the rim, on the gear knob (when changing gear) or on the handbrake's grip (when pulling it); the arm follows (controls.hand_frame, limb_pose)"
+    },
+    "pull_start": {
+      "input": "0 to 1",
+      "cord_m_at_1": 0.12,
+      "drives": "pull_start_handle slides back, pull_start_cord pays out"
+    },
+    "crank": {
+      "input": "crank_push 0 to 1, crank_angle radians",
+      "push_m_at_1": 0.01,
+      "drives": "starting_handle slides in and turns about the crank's axis, its spring compresses",
+      "free_swing": {
+        "when": "crank_push is 0 (the dog is free): crank_angle is not an input then but the handle's own swing",
+        "mass": 1.03,
+        "cg_below_axis": 0.029,
+        "inertia_about_axis": 0.003459,
+        "natural_rad_per_s": 9.2037,
+        "damping_ratio": 1.5,
+        "damping_N_m_s_per_rad": 0.095513,
+        "grip_area_m2": 0.00352,
+        "grip_cd": 1.1,
+        "grip_lever": 0.0464,
+        "equation": "I theta'' = -c theta' - m l [(g + a_z) sin theta + a_y cos theta] + 0.5 rho cd A v_y |v_y| L cos theta; theta = crank_angle, 0 hanging down, + right hand about the axis (+x: the grip swings toward +y); a_y, a_z the car's accelerations at the nose in its frame, v_y the air's sideways speed past the nose (crosswind, sideslip, yaw rate x distance)"
+      }
+    },
+    "gauges": {
+      "tacho": {
+        "zero": 0.0,
+        "full": 9000.0,
+        "sweep_deg": 270.0,
+        "unit": "rpm",
+        "node": "gauge_needle_tacho"
+      },
+      "speedo": {
+        "zero": 0.0,
+        "full": 260.0,
+        "sweep_deg": 270.0,
+        "unit": "km/h",
+        "node": "gauge_needle_speedo"
+      },
+      "oil": {
+        "zero": 0.0,
+        "full": 8.0,
+        "sweep_deg": 270.0,
+        "unit": "bar",
+        "node": "gauge_needle_oil"
+      },
+      "water": {
+        "zero": 40.0,
+        "full": 120.0,
+        "sweep_deg": 90.0,
+        "unit": "deg C",
+        "node": "gauge_needle_water"
+      },
+      "fuel": {
+        "zero": 0.0,
+        "full": 1.0,
+        "sweep_deg": 90.0,
+        "unit": "fraction of full tanks",
+        "node": "gauge_needle_fuel"
+      }
+    }
+  },
+  "components": {
+    "clutch": {
+      "spec": "clutch_spec.json",
+      "frame_in_car": [
+        [
+          -1.0,
+          0.0,
+          0.0,
+          0.529
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.37
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frame_note": "the component's frame (its spec's points and axes) to the car's"
+    },
+    "gearbox": {
+      "spec": "gearbox_spec.json",
+      "frame_in_car": [
+        [
+          -1.0,
+          0.0,
+          0.0,
+          -1.76
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.347
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frame_note": "the component's frame (its spec's points and axes) to the car's"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 //! TCP game server: runs the physics and streams body poses to Godot
 //!
+//! Usage: serve [port] [first scene] [car: naked (the default) or old]
+//!
 //! Client to server (24 bytes, little endian):
 //!   u8 cmd, u8 mode, i8 gear, u8 scene, f32 throttle, brake, steer,
 //!   clutch, extra
@@ -8,6 +10,7 @@
 use simcore::car::*;
 use simcore::ground_wire::encode;
 use simcore::joint::JKind;
+use simcore::naked::{Look, Part};
 use simcore::scenes::*;
 use simcore::sim::*;
 use simcore::*;
@@ -26,7 +29,8 @@ struct Input {
   brake: f32,
   steer: f32,
   clutch: f32,
-  /// With command BENCH: the force that pushes every wheel up, N
+  /// With command BENCH: the force that pushes every wheel up, N.
+  /// Otherwise the handbrake, 0 to 1
   extra: f32,
 }
 
@@ -206,16 +210,108 @@ struct CarGame {
   benched: bool,
 }
 
+/// How each part of the new car's model sits on the bodies
+fn naked_json(sim: &Sim, look: &Look) -> String {
+  let w = &sim.w;
+  let car = &sim.car;
+  let bodies: Vec<String> = w
+    .bodies
+    .iter()
+    .enumerate()
+    .map(|(i, b)| body_entry(i, b, vec![], [0.2, 0.2, 0.22]))
+    .collect();
+  let rests: Vec<String> = look
+    .rests
+    .iter()
+    .map(|r| {
+      format!(
+        "{{\"body\":{},\"p\":{},\"q\":{}}}",
+        r.body,
+        f3(r.p),
+        fq(r.q)
+      )
+    })
+    .collect();
+  let parts: Vec<String> = look
+    .parts
+    .iter()
+    .map(|p| match p {
+      Part::Fixed { node, body } => {
+        format!("{{\"t\":\"fixed\",\"node\":\"{node}\",\"a\":{body}}}")
+      }
+      Part::Aim {
+        node,
+        a,
+        b,
+        pivot,
+        aim,
+        stretch,
+      } => format!(
+        "{{\"t\":\"aim\",\"node\":\"{node}\",\"a\":{a},\"b\":{b},\
+         \"pivot\":{},\"aim\":{},\"stretch\":{stretch}}}",
+        f3(*pivot),
+        f3(*aim)
+      ),
+      Part::Control { node, body } => {
+        format!("{{\"t\":\"control\",\"node\":\"{node}\",\"a\":{body}}}")
+      }
+      Part::Works {
+        node,
+        body,
+        slide,
+        turn,
+      } => {
+        // each is its axis, the works figure that moves it and a factor;
+        // a turn has its pivot too
+        let slide = slide.map_or("null".into(), |(axis, place, by)| {
+          format!("{{\"axis\":{},\"by\":[{place},{by}]}}", f3(axis))
+        });
+        let turn = turn.map_or("null".into(), |(pivot, axis, place, by)| {
+          format!(
+            "{{\"pivot\":{},\"axis\":{},\"by\":[{place},{by}]}}",
+            f3(pivot),
+            f3(axis)
+          )
+        });
+        format!(
+          "{{\"t\":\"works\",\"node\":\"{node}\",\"a\":{body},\
+           \"slide\":{slide},\"turn\":{turn}}}"
+        )
+      }
+    })
+    .collect();
+  let wheels: Vec<String> =
+    car.wheel.iter().map(|k| k.to_string()).collect();
+  format!(
+    "{{\"kind\":\"car\",\"bodies\":[{}],\"car\":{{\"model\":\"naked\",\
+     \"chassis\":{},\"steer_body\":{},\"wheels\":[{}],\
+     \"rests\":[{}],\"parts\":[{}]}}}}",
+    bodies.join(","),
+    car.chassis,
+    car.steer_body,
+    wheels.join(","),
+    rests.join(","),
+    parts.join(",")
+  )
+}
+
 impl CarGame {
-  fn new(seed: u64) -> CarGame {
+  fn new(seed: u64, model: Model) -> CarGame {
+    let sim = match model {
+      Model::Old => Sim::new(seed, true),
+      Model::Naked => Sim::naked(seed),
+    };
     CarGame {
-      sim: Sim::new(seed, true),
+      sim,
       benched: false,
     }
   }
 
   fn scene_json(&self) -> String {
     let sim = &self.sim;
+    if let Some(look) = &sim.car.look {
+      return naked_json(sim, look);
+    }
     let w = &sim.w;
     let car = &sim.car;
     let mut bodies = Vec::new();
@@ -268,8 +364,7 @@ impl CarGame {
           vec![format!("{{\"t\":\"mesh\",\"name\":\"{}\"}}", n)],
           [0.75, 0.75, 0.78],
         )
-      } else if let Some(&(_, r, l)) = car.drawn.iter().find(|d| d.0 == i)
-      {
+      } else if let Some(&(_, r, l)) = car.drawn.iter().find(|d| d.0 == i) {
         // drawn at the sizes the ground contact points are made from
         let col = match n {
           "flywheel" => [0.4, 0.4, 0.45],
@@ -391,6 +486,7 @@ impl CarGame {
         steer: inp.steer as f64,
         clutch: inp.clutch as f64,
         gear: inp.gear as i32,
+        handbrake: 0.0,
       };
       self.bench(ctl, inp.extra as f64);
       return;
@@ -407,6 +503,7 @@ impl CarGame {
       steer: inp.steer as f64,
       clutch: inp.clutch as f64,
       gear: inp.gear as i32,
+      handbrake: inp.extra as f64,
     };
     for _ in 0..2 {
       sim.step(ctl);
@@ -420,13 +517,14 @@ enum Game {
 }
 
 impl Game {
-  fn make(scene: u8) -> Game {
+  fn make(scene: u8, model: Model) -> Game {
     if scene == 0 {
       Game::Car(Box::new(CarGame::new(
         std::time::SystemTime::now()
           .duration_since(std::time::UNIX_EPOCH)
           .map(|d| d.as_nanos() as u64)
           .unwrap_or(5),
+        model,
       )))
     } else {
       Game::Toy(Box::new(Toy::new(scene, 11)))
@@ -476,7 +574,8 @@ fn frame_bytes(g: &mut Game, timescale: f64, inp: &Input) -> Vec<u8> {
       put_f32(&mut out, x as f32);
     }
   }
-  let mut tel = [0.0f32; 24];
+  // 24 figures of the car, then the new car's works: see naked::works
+  let mut tel = [0.0f32; 24 + simcore::naked::works::COUNT];
   tel[14] = timescale as f32;
   if let Game::Car(c) = g {
     let sim = &mut c.sim;
@@ -500,9 +599,23 @@ fn frame_bytes(g: &mut Game, timescale: f64, inp: &Input) -> Vec<u8> {
     };
     tel[13] = sim.driver.cross_track as f32;
     tel[15] = st.road_steer as f32;
+    tel[18] = sim.car.ctl.handbrake as f32;
+    // the new car's brakes as they are: pedal and lever turns, rad, and
+    // line pressure, MPa
+    if let Some(b) = &sim.car.brakes {
+      tel[19] = b.pedal_angle as f32;
+      tel[20] = b.lever_angle as f32;
+      tel[21] = (b.pressure / 1.0e6) as f32;
+    }
     let sj = sim.car.servo_j;
     if let JKind::Hinge(h) = &sim.w.joints[sj].kind {
       tel[16] = h.angle as f32;
+    }
+    if sim.car.look.is_some() {
+      let works = simcore::naked::works_now(&sim.car, &mut sim.w);
+      for (k, x) in works.iter().enumerate() {
+        tel[24 + k] = *x as f32;
+      }
     }
     tel[17] = match sim.driver.shifter.phase {
       simcore::driver::Phase::Standing => 0.0,
@@ -549,6 +662,11 @@ fn main() {
     .nth(2)
     .map(|s| s.parse().unwrap())
     .unwrap_or(0);
+  let model = match std::env::args().nth(3).as_deref() {
+    None | Some("naked") => Model::Naked,
+    Some("old") => Model::Old,
+    Some(other) => panic!("unknown car {other}: naked or old"),
+  };
   let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
   println!("serving on 127.0.0.1:{port}, first scene {first}");
   for conn in listener.incoming() {
@@ -569,7 +687,7 @@ fn main() {
     std::thread::spawn(move || reader(rs, sh));
     println!("client connected");
     let mut scene = first;
-    let mut game = Game::make(scene);
+    let mut game = Game::make(scene, model);
     let mut ts = 1.0;
     'session: loop {
       // the ground first: the front end holds it until the scene arrives
@@ -596,11 +714,11 @@ fn main() {
         };
         if inp.scene != scene && shared.lock().unwrap().1 == 1 {
           scene = inp.scene;
-          game = Game::make(scene);
+          game = Game::make(scene, model);
           continue 'session;
         }
         if inp.cmd == 1 {
-          game = Game::make(scene);
+          game = Game::make(scene, model);
           continue 'session;
         }
         match &mut game {
