@@ -1,0 +1,24 @@
+The track's tarmac picture (tarmac.png) is not covered by the project's
+Apache licence. It is made from the digital orthophotos (DOP20) of the
+survey office of Rhineland-Palatinate, under the Data licence Germany,
+attribution, version 2.0.
+
+Source note, to go wherever the picture goes:
+
+  ©GeoBasis-DE / LVermGeoRP (2026), dl-de/by-2-0,
+  http://www.lvermgeo.rlp.de [Daten bearbeitet]
+
+  Licence: https://www.govdata.de/dl-de/by-2-0
+  Dataset: https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?request=GetMetadata&layer=rp_dop20
+
+"[Daten bearbeitet]" says the data has been changed: the photos fetched in
+2026 were unrolled along the track and aligned on its white edge lines;
+tree shadows, overhanging leaves, bridges, gantries and two cars were
+taken out and filled in from the road nearby; the colour was darkened
+(data/tarmac.py).
+
+The game shows the source note on screen whenever it shows the picture,
+reading it from tarmac.json.
+
+The survey office's terms on warranty and liability:
+https://lvermgeo.rlp.de/geodaten-geoshop/open-data/gewaehrleistung-haftung/

@@ -13,6 +13,9 @@ use simcore::track::Track;
 use std::collections::HashMap;
 
 const HEIGHT_LIMIT: f64 = 0.001;
+/// Most the lap's place may be off where it is sent for a tarmac vertex,
+/// metres: the rounding of its sine and cosine and of the position
+const LAP_LIMIT: f64 = 0.02;
 const SEED: u64 = 5;
 /// Largest distance from the drawn car surface to a contact sample
 const HOLE: f64 = 0.0246;
@@ -41,6 +44,9 @@ struct Sent {
   /// Mesh edges used by one triangle only, and edges used more than twice
   open: Vec<([f32; 3], [f32; 3])>,
   overused: usize,
+  /// Each mesh vertex on the tarmac: x, y, distance from the centre line,
+  /// and the lap's sine and cosine
+  paved: Vec<[f64; 5]>,
 }
 
 fn decode(data: &[u8]) -> Sent {
@@ -78,6 +84,7 @@ fn decode(data: &[u8]) -> Sent {
     f64::from(f32::from_le_bytes(data[o..o + 4].try_into().unwrap()))
   };
   let mut tris: Vec<Vec<[[f64; 5]; 3]>> = vec![Vec::new(); cx * cy];
+  let mut paved = Vec::new();
   // every mesh edge, by the exact bits of its two ends, and its users
   let mut edges: HashMap<[u32; 6], usize> = HashMap::new();
   for _ in 0..u(&mut at) {
@@ -85,8 +92,21 @@ fn decode(data: &[u8]) -> Sent {
     let ni = u(&mut at);
     let (pos, _normal) = (at, at + 12 * nv);
     let (uv, uv2) = (at + 24 * nv, at + 32 * nv);
-    let idx = at + 40 * nv;
+    let lap = at + 40 * nv;
+    let idx = at + 48 * nv;
     at = idx + 4 * ni;
+    for k in 0..nv {
+      let away = f(uv + 8 * k);
+      if away <= 0.5 * road {
+        paved.push([
+          f(pos + 12 * k),
+          f(pos + 12 * k + 4),
+          away,
+          f(lap + 8 * k),
+          f(lap + 8 * k + 4),
+        ]);
+      }
+    }
     let vertex = |k: usize| {
       [
         f(pos + 12 * k),
@@ -132,6 +152,7 @@ fn decode(data: &[u8]) -> Sent {
     .collect();
   let overused = edges.values().filter(|&&n| n > 2).count();
   Sent {
+    paved,
     nx,
     x0,
     y0,
@@ -411,6 +432,27 @@ fn main() {
     1000.0 * worst,
     1000.0 * crack
   );
+  // the tarmac's picture: at the share of the lap sent with a vertex, the
+  // centre line must lie just as far from it as the distance painted on it
+  let n = track.n();
+  let mut lap_off = 0.0f64;
+  for v in &sent.paved {
+    let share = (v[3].atan2(v[4]) / std::f64::consts::TAU).rem_euclid(1.0);
+    let place = share * n as f64;
+    let (a, t) = (place.floor() as usize % n, place.fract());
+    let b = (a + 1) % n;
+    let x = track.c[a][0] + (track.c[b][0] - track.c[a][0]) * t;
+    let y = track.c[a][1] + (track.c[b][1] - track.c[a][1]) * t;
+    lap_off = lap_off.max(((v[0] - x).hypot(v[1] - y) - v[2]).abs());
+  }
+  let ok_lap = !sent.paved.is_empty() && lap_off <= LAP_LIMIT;
+  println!(
+    "{} lap place: at {} tarmac vertices, the centre line at the sent share \
+     of the lap is off its painted distance by at most {:.1} mm",
+    if ok_lap { "ok " } else { "BAD" },
+    sent.paved.len(),
+    1000.0 * lap_off
+  );
   let share = grip_off as f64 / grip_n as f64;
   let ok_grip = share < 1.0e-4;
   // no tarmac grip may appear away from the road, as between two stretches
@@ -459,7 +501,9 @@ fn main() {
       1000.0 * HOLE * (0.5 * turn).sin()
     );
   }
-  if !(ok_height && ok_grip && ok_line && stray == 0 && gaps == 0)
+  if !(ok_height && ok_grip && ok_line && ok_lap)
+    || stray != 0
+    || gaps != 0
     || sent.overused > 0
   {
     std::process::exit(1);

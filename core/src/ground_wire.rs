@@ -15,7 +15,9 @@
 //! draws it; u32 count of meshes; and for each u32 vertices, u32 indices,
 //! positions and normals (three f32 each), two f32 (distance from the
 //! centre line, the same signed), two f32 (signed distance from the racing
-//! line, wear), and i32 indices.
+//! line, wear), two f32 (sine and cosine of the share of the lap, as an
+//! angle, so that it blends rightly where the lap closes), and i32
+//! indices.
 use std::collections::HashMap;
 
 use crate::math::*;
@@ -61,6 +63,7 @@ struct Mesh {
   normal: Vec<V3>,
   road: Vec<[f32; 2]>,
   rest: Vec<[f32; 2]>,
+  lap: Vec<[f32; 2]>,
   index: Vec<i32>,
 }
 
@@ -111,10 +114,13 @@ impl Mesh {
       Some(m) => {
         self.road.push([m.centre, m.side]);
         self.rest.push([m.line, m.wear]);
+        let turn = std::f32::consts::TAU * m.lap;
+        self.lap.push([turn.sin(), turn.cos()]);
       }
       None => {
         self.road.push([FAR_OFF, FAR_OFF]);
         self.rest.push([FAR_OFF, 1.0]);
+        self.lap.push([0.0, 1.0]);
       }
     }
     self.known.insert((p, q), k);
@@ -232,6 +238,7 @@ impl Mesh {
       .push(g.normal_over(f64::from(x), f64::from(y), 0.5));
     self.road.push([FAR_OFF, FAR_OFF]);
     self.rest.push([FAR_OFF, 1.0]);
+    self.lap.push([0.0, 1.0]);
     k
   }
 
@@ -248,7 +255,7 @@ impl Mesh {
         put(out, x as f32);
       }
     }
-    for list in [&self.road, &self.rest] {
+    for list in [&self.road, &self.rest, &self.lap] {
       for pair in list {
         put(out, pair[0]);
         put(out, pair[1]);

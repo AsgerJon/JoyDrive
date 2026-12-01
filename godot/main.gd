@@ -86,6 +86,9 @@ var look_dist := 6.9
 var orbit := 0.6
 var orbit_dist := 2.0
 var hud := Label.new()
+# the aerial photos' licence asks for this wherever they are shown: it is on
+# screen whenever the photo tarmac is, so screenshots carry it too
+var tarmac_credit := Label.new()
 var glb_root: Node = null
 
 var tel := PackedFloat32Array()
@@ -162,6 +165,20 @@ func _ready() -> void:
   hud.add_theme_color_override("font_outline_color", Color.BLACK)
   hud.add_theme_constant_override("outline_size", 6)
   layer.add_child(hud)
+  tarmac_credit.visible = false
+  tarmac_credit.add_theme_font_size_override("font_size", 12)
+  tarmac_credit.add_theme_color_override("font_outline_color", Color.BLACK)
+  tarmac_credit.add_theme_constant_override("outline_size", 4)
+  tarmac_credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+  # held to the bottom right corner, growing up and to the left
+  tarmac_credit.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+  tarmac_credit.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+  tarmac_credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
+  tarmac_credit.offset_left = -10.0
+  tarmac_credit.offset_right = -10.0
+  tarmac_credit.offset_top = -8.0
+  tarmac_credit.offset_bottom = -8.0
+  layer.add_child(tarmac_credit)
   add_child(layer)
   var gen := AudioStreamGenerator.new()
   gen.mix_rate = MIX_RATE
@@ -357,6 +374,8 @@ func _segment(parent: Node3D, a: Vector3, b: Vector3, r: float,
 
 
 func _clear_scene() -> void:
+  # shown again only with the photo tarmac
+  tarmac_credit.visible = false
   for n in sim_root.get_children():
     n.queue_free()
   nodes.clear()
@@ -503,7 +522,6 @@ func _frame_toy() -> void:
 # others come as finished meshes with the paint on their nodes, which also
 # sets the grip. Nothing is hidden or laid over anything else
 const GROUND_COMMON := """
-uniform vec3 tarmac : source_color = vec3(0.17, 0.17, 0.19);
 uniform vec3 shoulder : source_color = vec3(0.50, 0.49, 0.46);
 uniform vec3 verge : source_color = vec3(0.26, 0.42, 0.22);
 uniform vec3 wild_low : source_color = vec3(0.31, 0.39, 0.19);
@@ -598,12 +616,24 @@ uniform float road_half;
 uniform float shoulder_width;
 uniform float verge_width;
 uniform bool show_line = false;
-uniform vec3 paint : source_color = vec3(0.85, 0.85, 0.85);
+uniform vec3 paint : source_color = vec3(0.80, 0.80, 0.77);
 uniform vec3 guide : source_color = vec3(1.0, 0.85, 0.1);
+// the tarmac's picture: aerial photos of the real road, unrolled along the
+// lap (data/tarmac.py), in layers laid end to end. Only how it looks: the
+// grip is the core's
+uniform sampler2DArray tarmac_photo : source_color,
+  filter_linear_mipmap_anisotropic, repeat_disable;
+// layers, columns of the lap each holds, spare columns at each end, and
+// the columns across a whole layer
+uniform vec4 tarmac_cut;
+// the white edge lines: their middle in from the road's edge, their width
+uniform vec2 edge_line;
 varying float height;
+varying vec2 lap_turn;
 %s
 void vertex() {
   height = VERTEX.z;
+  lap_turn = CUSTOM0.xy;
   spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -612,6 +642,58 @@ void vertex() {
 float below(float v, float edge) {
   float w = clamp(fwidth(v), 0.0001, 0.5);
   return 1.0 - smoothstep(edge - 0.5 * w, edge + 0.5 * w, v);
+}
+
+// a steady made up number, 0 to 1, for each whole cell; no sines, which
+// lose their sense at large numbers
+float speck(vec2 at) {
+  vec3 p = fract(vec3(at.xyx) * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+// smooth noise, -0.5 to 0.5, in cells of one unit
+float rough_noise(vec2 at) {
+  vec2 i = floor(at);
+  vec2 f = fract(at);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x),
+    mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x),
+    f.y) - 0.5;
+}
+
+// the stones in the surface, which photos 20 cm a point cannot hold: made
+// up, in two sizes, each fading out before it is finer than the screen's
+// picture points
+float grain(vec2 where) {
+  float fine = max(length(dFdx(where)), length(dFdy(where)));
+  vec2 at = mod(where, 60.0);
+  float out_of = 0.0;
+  out_of += rough_noise(at / 0.012) * (1.0 - smoothstep(0.004, 0.010, fine));
+  out_of += rough_noise(at / 0.047) * (1.0 - smoothstep(0.016, 0.040, fine));
+  return out_of;
+}
+
+// the photo at this place of the lap, side metres left of the middle
+vec3 photo(float side) {
+  float turn = atan(lap_turn.x, lap_turn.y) / TAU;
+  vec2 unit = lap_turn / max(length(lap_turn), 0.0001);
+  // how the share of the lap changes across the screen, taken from its
+  // sine and cosine, which do not jump where the lap closes
+  float dx = (unit.y * dFdx(unit.x) - unit.x * dFdx(unit.y)) / TAU;
+  float dy = (unit.y * dFdy(unit.x) - unit.x * dFdy(unit.y)) / TAU;
+  float columns = tarmac_cut.x * tarmac_cut.y;
+  float u = fract(turn) * columns;
+  float layer = min(floor(u / tarmac_cut.y), tarmac_cut.x - 1.0);
+  float across_to = road_half - edge_line.x - 0.5 * edge_line.y;
+  float v = clamp(0.5 - side / (2.0 * across_to), 0.5 / 64.0,
+    1.0 - 0.5 / 64.0);
+  float column = u - layer * tarmac_cut.y + tarmac_cut.z;
+  vec2 at = vec2(column / tarmac_cut.w, v);
+  float per = columns / tarmac_cut.w;
+  vec2 gx = vec2(dx * per, -dFdx(side) / (2.0 * across_to));
+  vec2 gy = vec2(dy * per, -dFdy(side) / (2.0 * across_to));
+  return textureGrad(tarmac_photo, vec3(at, layer), gx, gy).rgb;
 }
 
 void fragment() {
@@ -624,13 +706,17 @@ void fragment() {
   vec3 col = wild(height);
   col = mix(col, verge, below(out_by, verge_width));
   col = mix(col, shoulder, below(out_by, shoulder_width));
-  col = mix(col, tarmac, below(out_by, 0.0));
+  // the photo is read for every point, so that its blend is steady at the
+  // road's edge; it is shown only on the road
+  // (the grain is laid over every 60 m of ground alike, to keep its
+  // numbers small; its slopes are taken before the wrap)
+  vec3 road = photo(UV.y) * (1.0 + 0.22 * grain(spot.xz));
+  // the white line along each edge, as the photos show it
+  road = mix(road, paint, below(
+    abs(away - (road_half - edge_line.x)), 0.5 * edge_line.y));
+  col = mix(col, road, below(out_by, 0.0));
   // damp and dusty patches hold less and look darker or paler
   col *= clamp(1.0 + 2.5 * (UV2.y - 1.0), 0.55, 1.2);
-  // the signed distances are only trusted close to the road
-  if (away < 1.0) {
-    col = mix(col, paint, below(abs(UV.y), 0.12));
-  }
   if (show_line && away < road_half) {
     col = mix(col, guide, below(abs(UV2.x), 0.10));
   }
@@ -646,6 +732,48 @@ func _shader_material(code: String) -> ShaderMaterial:
   var m := ShaderMaterial.new()
   m.shader = shader
   return m
+
+
+const TARMAC_DIR := "res://tarmac/"
+var tarmac_layers: Texture2DArray = null
+var tarmac_facts: Dictionary = {}
+
+
+# the tarmac's picture and its figures, made by data/tarmac.py
+func _load_tarmac() -> bool:
+  if tarmac_layers != null:
+    return true
+  var facts = JSON.parse_string(
+    FileAccess.get_file_as_string(TARMAC_DIR + "tarmac.json"))
+  var whole := Image.load_from_file(
+    ProjectSettings.globalize_path(TARMAC_DIR + "tarmac.png"))
+  if facts == null or whole == null or whole.is_empty():
+    _fail("the tarmac picture in godot/tarmac/ cannot be read")
+    return false
+  # no picture without what its licence asks to be shown with it
+  for need in ["credit", "licence_url", "dataset_url"]:
+    if str(facts.get(need, "")) == "":
+      _fail("the tarmac picture has no %s: it may not be shown" % need)
+      return false
+  var rows := int(facts["rows"])
+  var wide := int(facts["layer_columns"])
+  var count := int(facts["layers"])
+  if whole.get_width() != wide or whole.get_height() != rows * count:
+    _fail("the tarmac picture does not fit its figures")
+    return false
+  whole.convert(Image.FORMAT_RGB8)
+  var held: Array[Image] = []
+  for k in range(count):
+    var one := whole.get_region(Rect2i(0, k * rows, wide, rows))
+    one.generate_mipmaps()
+    held.append(one)
+  tarmac_layers = Texture2DArray.new()
+  if tarmac_layers.create_from_images(held) != OK:
+    tarmac_layers = null
+    _fail("the tarmac picture's layers cannot be made")
+    return false
+  tarmac_facts = facts
+  return true
 
 
 # one grid of n by n cells at integer places, split like the physics ground
@@ -729,6 +857,19 @@ func _build_ground(data: PackedByteArray) -> void:
   fine_material.set_shader_parameter("shoulder_width", shoulder_w)
   fine_material.set_shader_parameter("verge_width", verge_w)
   fine_material.set_shader_parameter("show_line", show_line)
+  if not _load_tarmac():
+    return
+  var pad := float(tarmac_facts["pad"])
+  var wide := float(tarmac_facts["layer_columns"])
+  fine_material.set_shader_parameter("tarmac_photo", tarmac_layers)
+  fine_material.set_shader_parameter("tarmac_cut", Vector4(
+    float(tarmac_facts["layers"]), wide - 2.0 * pad, pad, wide))
+  fine_material.set_shader_parameter("edge_line", Vector2(
+    float(tarmac_facts["line_in"]), float(tarmac_facts["line_wide"])))
+  tarmac_credit.text = "Track surface: %s\nLicence: %s\nDataset: %s" % [
+    tarmac_facts["credit"], tarmac_facts["licence_url"],
+    tarmac_facts["dataset_url"]]
+  tarmac_credit.visible = true
   var parts := data.decode_u32(at)
   at += 4
   for _part in range(parts):
@@ -749,10 +890,14 @@ func _build_ground(data: PackedByteArray) -> void:
     arrays[Mesh.ARRAY_TEX_UV2] = data.slice(
       at, at + 8 * nv).to_vector2_array()
     at += 8 * nv
+    arrays[Mesh.ARRAY_CUSTOM0] = data.slice(
+      at, at + 8 * nv).to_float32_array()
+    at += 8 * nv
     arrays[Mesh.ARRAY_INDEX] = data.slice(at, at + 4 * ni).to_int32_array()
     at += 4 * ni
     var mesh := ArrayMesh.new()
-    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+      Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
     mi.material_override = fine_material

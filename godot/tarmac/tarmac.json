@@ -1,0 +1,27 @@
+{
+  "covered": 0.3128710950678092,
+  "mostly_covered": 0.23197779212892902,
+  "sunlit_colour": [
+    110.17783325632406,
+    112.2103781212451,
+    117.62758196720988
+  ],
+  "layers": 13,
+  "rows": 64,
+  "layer_columns": 8192,
+  "pad": 8,
+  "line_in": 0.25,
+  "line_wide": 0.15,
+  "road_width_found": {
+    "least": 7.200000000000002,
+    "middle": 8.357647058823533,
+    "most": 11.600000000000003
+  },
+  "middle_off_map_line": {
+    "least": -1.4999999999999996,
+    "most": 1.8941176470588283
+  },
+  "credit": "\u00a9GeoBasis-DE / LVermGeoRP (2026), dl-de/by-2-0, http://www.lvermgeo.rlp.de [Daten bearbeitet]",
+  "licence_url": "https://www.govdata.de/dl-de/by-2-0",
+  "dataset_url": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?request=GetMetadata&layer=rp_dop20"
+}

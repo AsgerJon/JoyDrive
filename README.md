@@ -162,11 +162,50 @@ connects.
 
 The ground is one surface of flat triangles, on 4 m squares, divided into
 1 m squares within about 23 m of the centre line. The server sends Godot
-these same nodes (about 99 MB, over the local socket), with what is painted
-on them: tarmac, shoulder, verge and damp patches. Grip is read from the
-same paint. Road bumps fade out 15 to 20 m from the centre line. Farther
+these same nodes (about 110 MB, over the local socket), with what is
+painted on them: tarmac, shoulder, verge and damp patches. Grip is read
+from the same paint. Road bumps fade out 15 to 20 m from the centre line. Farther
 than 10.3 m from the centre line the heights are unfolded wherever the
 extruded ground would have formed cliffs.
 
     # drawn ground = simulated, and the centre line never turns back
     cargo run --release --bin groundcheck
+
+### The tarmac
+
+The road is drawn with aerial photos of the real Nordschleife, with the two
+white edge lines drawn sharp over them, and a fine made up grain, which
+20 cm photos cannot hold. `data/tarmac.py` unrolls the photos along the
+very centre line the physics drives, follows the edge lines to lay the
+real road (7.2 to 11.6 m wide, up to 1.9 m off the map's line) across the
+game's 9 m, takes out tree shadows and overhanging leaves (about 31 % of
+the surface: there it is given the colour of the sunlit road nearby, and
+what lies under is not known), and patches over two bridges, two gantries
+and two parked or passing cars, found by eye. The ground sends each road
+point's place along the lap, which `groundcheck` tests.
+
+**Only the look changed.** Grip is as before: the photo's repairs,
+concrete slabs (the two Karussells, drawn flat, not banked), graffiti and
+darker driving line change nothing a tyre feels, and kerbs are not drawn.
+
+To rebuild it (the photos, about 32 MB, are kept in `tmp/`, not in git):
+
+    (cd core && cargo run --release --bin trackdump) > tmp/centre.csv
+    python3 data/tarmac_photos.py tmp/centre.csv tmp/tarmac_photos
+    python3 data/tarmac.py tmp/centre.csv tmp/tarmac_photos godot/tarmac
+
+**Licence.** The picture in `godot/tarmac/` is not under the project's
+Apache licence: it is made from the photos of the survey office of
+Rhineland-Palatinate, under
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). This source note
+must go wherever the picture goes, builds, screenshots and videos
+included:
+
+> ©GeoBasis-DE / LVermGeoRP (2026), dl-de/by-2-0,
+> http://www.lvermgeo.rlp.de [Daten bearbeitet]
+
+with the licence's address (above) and the
+[dataset's record](https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?request=GetMetadata&layer=rp_dop20).
+The game shows all three in the bottom right corner whenever the photo
+tarmac is drawn, and will not use the picture without them; do not remove
+them or crop them out. More in `godot/tarmac/ATTRIBUTION.txt`.

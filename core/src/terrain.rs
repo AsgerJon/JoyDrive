@@ -57,6 +57,9 @@ pub struct Mark {
   pub line: f32,
   /// Grip factor from rubber, dust and damp, about 1
   pub wear: f32,
+  /// How far round the lap the nearest of the centre line is, as a share
+  /// of it, 0 to 1: places the tarmac's picture. It does not touch grip
+  pub lap: f32,
 }
 
 pub struct Terrain {
@@ -218,7 +221,7 @@ fn offset_from(
   near: &[u32],
   x: f64,
   y: f64,
-) -> f64 {
+) -> (f64, f64) {
   let n = line.len();
   let away = |i: usize| (x - line[i][0]).powi(2) + (y - line[i][1]).powi(2);
   let at = near
@@ -226,7 +229,7 @@ fn offset_from(
     .map(|&i| i as usize)
     .min_by(|&a, &b| away(a).total_cmp(&away(b)))
     .expect("a divided cell has road samples near it");
-  let mut best = (f64::MAX, 0.0);
+  let mut best = (f64::MAX, 0.0, 0.0);
   for (a, b) in [((at + n - 1) % n, at), (at, (at + 1) % n)] {
     let (p, q) = (line[a], line[b]);
     let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
@@ -235,10 +238,11 @@ fn offset_from(
     let (ex, ey) = (x - p[0] - dx * t, y - p[1] - dy * t);
     let d = ex.hypot(ey);
     if d < best.0 {
-      best = (d, (dx * ey - dy * ex).signum());
+      best = (d, (dx * ey - dy * ex).signum(), a as f64 + t);
     }
   }
-  best.0 * best.1
+  // the signed distance, and the place along the line in samples
+  (best.0 * best.1, best.2)
 }
 
 impl Terrain {
@@ -449,6 +453,7 @@ impl Terrain {
       side: 0.0,
       line: 0.0,
       wear: 1.0,
+      lap: 0.0,
     };
     self.fine = vec![0.0; self.near.len() * nodes];
     self.marks = vec![blank; self.fine.len()];
@@ -463,10 +468,12 @@ impl Terrain {
         for a in 0..=SUB {
           let (x, y) = self.node_at(i, j, a, b);
           let mark = &mut self.marks[base as usize + b * (SUB + 1) + a];
-          let side = offset_from(&self.centre, near, x, y) as f32;
+          let (side, place) = offset_from(&self.centre, near, x, y);
+          let side = side as f32;
           mark.centre = side.abs();
           mark.side = side;
-          mark.line = offset_from(&self.line, near, x, y) as f32;
+          mark.lap = (place / self.centre.len() as f64).fract() as f32;
+          mark.line = offset_from(&self.line, near, x, y).0 as f32;
         }
       }
     }
